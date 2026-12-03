@@ -115,3 +115,13 @@ def test_overall_colour():
 def test_pack_alert_and_expiry_count_in_overall():
     assert compare([line()], [pack(alert="ALERT_MATCH")]).overall == "RED"
     assert compare([line()], [pack(expiry="EXPIRES_SOON")]).overall == "AMBER"
+
+
+# ---- B1: extra cases, expected values from SPEC 8.4 ----
+
+@pytest.mark.parametrize("a, b, expected", [
+    ("1 g", "1000mg", "SAME"),
+    ("250 mcg", "0.25mg", "SAME"),
+])
+def test_b1_strength_unit_conversion(a, b, expected):
+    assert strength_compare(a, b) == expected

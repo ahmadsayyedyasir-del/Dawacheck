@@ -46,3 +46,13 @@ def test_no_alert_found(seeded):
 def test_unreadable(seeded):
     assert alert_status(None, 0.9, "Panadol", seeded) == ("UNREADABLE", None)
     assert alert_status("380531", 0.59, "Sandostatin", seeded) == ("UNREADABLE", None)
+
+
+# ---- B1: extra cases, expected values from SPEC 8.1-8.2 (alert 59 = id 1, batch 380531) ----
+
+def test_b1_lot_prefix_exact_match(seeded):
+    assert alert_status("LOT 380531", 0.9, "Sandostatin LAR", seeded) == ("ALERT_MATCH", 1)
+
+
+def test_b1_bno_prefix_confusable_possible_match(seeded):
+    assert alert_status("b.no 38O531", 0.9, "Sandostatin LAR", seeded) == ("POSSIBLE_MATCH", 1)

@@ -63,3 +63,27 @@ def test_summaries():
 def test_never_says_safe():
     for overall in ("RED", "AMBER", "GREY"):
         assert "safe" not in summaries(overall, [])[1].lower()
+
+
+# ---- B1: extra cases, expected values from SPEC 8.9 ----
+
+@pytest.mark.parametrize("raw, expected", [
+    ("QID", ('دن میں چار بار', 'Four times a day')),
+    ("SOS", ('ضرورت کے وقت', 'When needed')),
+    ("TDS", ('دن میں تین بار', 'Three times a day')),
+    ("½+0+½", ('صبح آدھی، رات آدھی', "Morning: ½, Night: ½")),
+    ("1-1-1", ('صبح ایک، دوپہر ایک، رات ایک', "Morning: 1, Noon: 1, Night: 1")),
+])
+def test_b1_frequency_urdu_and_english(raw, expected):
+    assert frequency(raw) == expected
+
+
+@pytest.mark.parametrize("dur, expected", [
+    ("1 week", ('۱ ہفتے تک', "for 1 week")),
+    ("2 months", ('۲ مہینے تک', "for 2 months")),
+])
+def test_b1_duration_with_fixed_frequency(dur, expected):
+    base_ur, base_en = frequency("1+0+1")
+    ur, en = line_schedule("1+0+1", dur)
+    assert ur == base_ur + "، " + expected[0]
+    assert en == base_en + ", " + expected[1]
