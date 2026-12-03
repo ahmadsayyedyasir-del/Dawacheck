@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+/* System fonts only, so the demo works with no internet. */
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-print: "Bahnschrift", "DIN Alternate", "Arial Narrow", sans-serif;
+  --font-urdu: "Noto Nastaliq Urdu", "Urdu Typesetting", "Jameel Noori Nastaleeq", serif;
+
+  --color-paper: #f3f5f4;
+  --color-sheet: #ffffff;
+  --color-ink: #1c2a35;
+  --color-ink-soft: #52606b;
+  --color-rule: #d3d9dc;
+  --color-foil: #e4e8ea;
+
+  --color-red: #b3261e;
+  --color-red-wash: #fbe9e7;
+  --color-amber: #9a5800;
+  --color-amber-wash: #fff2dc;
+  --color-grey: #56616b;
+  --color-grey-wash: #e9ecee;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-text-size-adjust: 100%;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.urdu {
+  font-family: var(--font-urdu);
+  line-height: 2.1;
+}
+
+/* The batch / expiry strip: printed like the crimped edge of a blister foil. */
+.foil {
+  background-color: var(--color-foil);
+  background-image: repeating-linear-gradient(90deg, transparent 0 7px, rgb(28 42 53 / 0.07) 7px 8px);
+  border-block: 1px dashed rgb(28 42 53 / 0.28);
+  font-family: var(--font-print);
+  font-stretch: condensed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
