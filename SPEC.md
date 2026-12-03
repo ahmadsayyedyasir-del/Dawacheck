@@ -246,7 +246,7 @@ dawacheck/
 2. FastAPI calls Gemini, and the outcome decides the next step:
    - **Reply with valid JSON:** use the data and save it to the demo cache.
    - **Reply with invalid JSON:** retry once with the error.
-   - **429 busy:** wait 1 s, 2 s, then 4 s, then switch to the fallback model.
+   - **429 busy:** wait 1 s and retry once, then switch to the fallback model (at most 3 calls). Both models 429 → **quota_exhausted**.
    - **403 free tier:** show a **setup message** (use a key from another Google project).
    - **More than 25 s:** **TRY AGAIN** (timeout).
    - **No internet:** if `DEMO_CACHE=1`, **REPLAY CACHED** with a "cached" badge; otherwise show a clear **ERROR** message.
@@ -436,7 +436,7 @@ RxScan    { lines: list[RxLine], image_issue: ImageIssue }
 
 | Situation                            | Behaviour                                                                                  | HTTP to the frontend                                                                                           |
 | ------------------------------------ | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| 429 busy                             | Back off 1 s, 2 s, 4 s on the same model, then try `GEMINI_FALLBACK_MODEL` once (if set) | 502 `gemini_busy` if it still fails                                                                          |
+| 429 / 503 busy                       | Retry the main model once after 1 s, then try `GEMINI_FALLBACK_MODEL` once (if set). **At most 3 Gemini calls per request**, JSON retry included | 429 `quota_exhausted` if the last answer from both models was 429 ("Gemini free quota is used up. Wait, use another API key, or use saved demo photos."); otherwise 502 `gemini_busy` |
 | 403 "free tier not available"        | No retry                                                                                   | 502 `gemini_setup`: "Gemini free tier is not available for this key. Use a key from another Google project." |
 | Invalid JSON or validation failure   | Retry once with the validation error appended to the prompt                                | 502 `gemini_bad_json` if still invalid                                                                       |
 | No reply within `GEMINI_TIMEOUT_S` | No retry                                                                                   | 504 `gemini_timeout` ("Try again")                                                                           |
@@ -450,6 +450,8 @@ Every call stores `model_id` and `latency_ms` on the check.
 - **File:** `data/cache/<key>.json`, containing `{call, model, created_at, data}`.
 - **Always write** the cache after a successful, validated answer.
 - **Before calling Gemini:** if `DEMO_CACHE=1` and the key exists, return the cached `data` with `cached=true`. The UI shows a **"cached"** badge.
+- **When Gemini fails** (quota, busy, timeout, no internet), even with `DEMO_CACHE=0`: if a saved answer exists, return it with `cached=true` instead of the error.
+- **Per image:** a multi-image upload with no saved answer of its own is built from one saved answer per image (`image_index` renumbered). A successful multi-image answer with `image_issue=none` is also saved per image.
 
 ### 7.6 Text-to-speech (`tts.py`)
 
@@ -489,7 +491,7 @@ Example: `"B.No. 380531"` → `"380531"`.
 
 ### 8.3 Expiry (`expiry.py`)
 
-- **Formats:** `MM/YYYY`, `MM-YY`, `MON YYYY`, `MON-YY`, `YYYY-MM`, `DD/MM/YYYY`.
+- **Formats:** `MM/YYYY` (also `MM-YYYY`, `MM.YYYY`), `MM-YY`, `MON YYYY`, `MON-YY`, `YYYY-MM`, `DD/MM/YYYY`.
   - A leading `EXP`, `EXP.`, `EXPIRY` or `EXP DATE`, and an optional `:`, are allowed.
   - `MON` is a 3-letter English month, in any case.
   - Matching is case-insensitive.
@@ -642,6 +644,7 @@ All statuses:
 | 404  | `not_found`                                                                  | unknown `check_id`                                                                     |
 | 422  | `validation`                                                                 | invalid body, compare before confirmation, PUT with wrong line ids, speak before compare |
 | 501  | `tts_unavailable`                                                            | TTS failed or is not configured (body also has `text`)                                 |
+| 429  | `quota_exhausted`                                                            | both Gemini models answered 429 and no saved answer exists (7.4, 7.5)                    |
 | 502  | `gemini_busy`, `gemini_setup`, `gemini_bad_json`, `gemini_unreachable` | Gemini errors (7.4)                                                                      |
 | 504  | `gemini_timeout`                                                             | Gemini timeout                                                                           |
 
@@ -692,6 +695,7 @@ Errors: 400, 404, 502, 504.
 
 - Lines are saved as a **draft** (`confirmed=false`), and the check status becomes `rx_draft`.
 - Re-posting replaces the draft lines. This is not allowed after compare (422).
+- If `image_issue ≠ none` (RETAKE, workflow 04), no draft is saved: the response has `lines: []` and the status does not change.
 
 ```json
 {
@@ -711,7 +715,8 @@ Errors: 400, 404, 422, 502, 504.
 
 - The request must list **every** line of the check exactly once. An unknown or missing id → 422.
 - PUT edits existing lines only; it cannot add or delete them (decision 9).
-- Every line is set to `confirmed=true`. `edited=true` if any of the four fields changed. The status becomes `rx_confirmed`.
+- Every line is set to `confirmed=true`. `edited=true` if any of the four fields differs from what Gemini read (`raw_json`). The status becomes `rx_confirmed`.
+- PUT, and a new `POST /packs`, clear an earlier compare (`overall`, `urdu_summary`, `compare_json`); compare must run again.
 
 ```json
 { "lines": [ { "id": 3, "drug_text": "Augmentin", "strength": "625mg", "frequency_raw": "1+0+1", "duration_raw": "5 days" } ] }
@@ -869,7 +874,7 @@ Rules for every test:
 | **P1** Spec + skeleton                    | SPEC.md, folder tree with empty modules, requirements.txt, .env.example, .gitignore, pytest.ini, seed/alerts.json, both prompt files                                                                                                                                                                     | none                                                                                       | The tree exists and SPEC.md matches the agreed plan      | Done        |
 | **P2** Backend core                       | config, db, models, schemas, seed loading, matcher, expiry, gemini_client + extract_packs, demo_cache, routers: health, checks (create, packs, get), alerts. Verify model names and SDK signatures; pin deps.                                                                                            | `pytest -q tests/test_matcher.py tests/test_expiry.py tests/test_api.py` (Gemini mocked) | Those tests pass and `/docs` works                     | Done        |
 | **P3** Frontend core                      | Vite + Tailwind app, api.js, App, NewCheck (medicines), Results (pack cards), Alerts, UploadZone, ResultCard, StatusBadge, Disclaimer                                                                                                                                                                    | `npm run build`                                                                          | Uploading packs shows cards                              | Not started |
-| **P4** Prescription + compare             | extract_prescription, POST/PUT prescription, compare.py, schedule_ur.py, /compare, ConfirmRx + RxTable, full Results                                                                                                                                                                                     | `pytest -q tests/test_compare.py tests/test_schedule.py`                                 | The full flow works end to end                           | Not started |
+| **P4** Prescription + compare             | extract_prescription, POST/PUT prescription, compare.py, schedule_ur.py, /compare, ConfirmRx + RxTable, full Results                                                                                                                                                                                     | `pytest -q tests/test_compare.py tests/test_schedule.py`                                 | The full flow works end to end                           | Built (mocked tests + build; not yet run with real Gemini) |
 | **P5** Audio + README                     | tts.py, /speak with 501 fallback, AudioButton. README: Windows 11 setup and run commands, env vars, AI tools used (Claude Code, Gemini model IDs), built before vs at the event, DRAP source links, disclaimer                                                                                           | one `Invoke-WebRequest` to `/speak`                                                    | WAV plays, or 501 with text and the text stays on screen | Not started |
 | **P6** Stretch (only if the team says so) | `POST /checks/{id}/ask` (text or audio) with function calling: `lookup_alerts(batch_no, brand)` and `check_expiry(exp_raw)`, wired to the existing Python functions. Answers in Urdu (Arabic script) only, cite the alert number, never say "safe". If the output contains Devanagari, retry once. | manual                                                                                     | Urdu answer cites the alert number                       | Not planned |
 
@@ -894,7 +899,8 @@ Revnix gave **written permission** to build before the event (Plan A). Update th
 | backend/seed/alerts.json                                                               | Before the event (P1) | 2 unverified sample DRAP alerts (59, 53)                             |
 | backend/app/prompts/packs.txt, prescription.txt                                        | Before the event (P1) | Agreed prompt text                                                   |
 | P2 backend core (config, db, models, schemas, seed, matcher, expiry, Gemini client, extract_packs, demo cache, health/checks/alerts routers, tests) | Before the event (P2) | Pinned deps; Gemini mocked in tests |
-| P3–P5 code                                                                            | Not built yet         | Record "before" or "at the event" as each phase lands                |
+| P3 frontend core, P4 prescription + compare (extract_prescription, POST/PUT prescription, compare.py, schedule_ur.py, /compare, ConfirmRx, RxTable, full Results) | Before the event (P3, P4) | Gemini mocked in tests |
+| P5 code                                                                               | Not built yet         | Record "before" or "at the event" as it lands                        |
 | Test photos                                                                            |                       | Teammate-written prescriptions with fake names; no real patient data |
 
 AI tools used: **Claude Code** for planning and code, and **Gemini** at runtime. Model IDs verified in P2: `gemini-3.8-flash` (extraction), `gemini-3.7-flash` (fallback); no TTS model on our key.
