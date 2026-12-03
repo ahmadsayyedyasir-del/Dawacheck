@@ -20,7 +20,8 @@ class Settings(BaseSettings):
     GEMINI_TTS_MODEL: str = ""
     DATABASE_URL: str = "sqlite:///./data/dawacheck.db"
     DEMO_CACHE: bool = False
-    GEMINI_TIMEOUT_S: int = 25
+    GEMINI_TIMEOUT_S: int = 25  # per call
+    GEMINI_TOTAL_S: int = 90  # whole request: retries, backoff, fallback and JSON retry
 
 
 @lru_cache

@@ -105,6 +105,55 @@ class LineOut(BaseModel):
     edited: bool
 
 
+class PrescriptionResponse(BaseModel):
+    lines: list[LineOut]
+    image_issue: ImageIssue
+    cached: bool
+
+
+class LineEdit(BaseModel):
+    id: int
+    drug_text: str = Field(min_length=1)
+    strength: str | None = None
+    frequency_raw: str | None = None
+    duration_raw: str | None = None
+
+    @field_validator("drug_text", "strength", "frequency_raw", "duration_raw", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        return (v.strip() or None) if isinstance(v, str) else v  # "" means empty
+
+
+class PrescriptionPut(BaseModel):
+    lines: list[LineEdit]
+
+
+class LinesResponse(BaseModel):
+    lines: list[LineOut]
+
+
+class CompareLineOut(BaseModel):
+    line_id: int
+    pack_id: int | None
+    status: str
+    name_score: float
+    schedule_ur: str
+    schedule_en: str
+
+
+class ExtraPackOut(BaseModel):
+    pack_id: int
+    status: Literal["NOT_ON_PRESCRIPTION"]
+
+
+class CompareOut(BaseModel):
+    results: list[CompareLineOut]
+    extra_packs: list[ExtraPackOut]
+    overall: Literal["RED", "AMBER", "GREY"]
+    urdu_summary: str
+    english_summary: str
+
+
 class CheckCreated(BaseModel):
     check_id: int
 

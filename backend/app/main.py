@@ -1,5 +1,6 @@
 """FastAPI app: CORS, error handlers, startup (create_all + seed)."""
 import json
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -15,6 +16,8 @@ from app.models import Alert
 from app.routers import alerts, checks, health
 from app.schemas import AlertIn
 from app.services.gemini_client import GeminiError
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 _CODES = {400: "bad_file", 404: "not_found", 422: "validation"}
 

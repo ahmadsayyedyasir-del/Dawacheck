@@ -21,7 +21,7 @@ def parse_expiry(raw: str | None) -> date | None:
     try:
         if m := re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", s):          # DD/MM/YYYY
             return date(int(m[3]), int(m[2]), int(m[1]))
-        if m := re.fullmatch(r"(\d{1,2})/(\d{4})", s):                     # MM/YYYY
+        if m := re.fullmatch(r"(\d{1,2})\s*[/.-]\s*(\d{4})", s):            # MM/YYYY, MM-YYYY, MM.YYYY
             return _end_of_month(int(m[2]), int(m[1]))
         if m := re.fullmatch(r"(\d{1,2})-(\d{2})", s):                     # MM-YY
             return _end_of_month(2000 + int(m[2]), int(m[1]))

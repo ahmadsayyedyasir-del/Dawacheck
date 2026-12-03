@@ -143,11 +143,45 @@ def _fake_client(monkeypatch, outcomes):
 GOOD = PackScan(items=[_item()], image_issue="none").model_dump_json()
 
 
+def _busy(code=429):
+    status = "RESOURCE_EXHAUSTED" if code == 429 else "UNAVAILABLE"
+    return gemini_client.errors.APIError(code, {"error": {"message": "busy", "status": status}})
+
+
 def test_gemini_429_then_fallback(monkeypatch):
-    busy = gemini_client.errors.APIError(429, {"error": {"message": "busy", "status": "RESOURCE_EXHAUSTED"}})
-    used = _fake_client(monkeypatch, [busy, busy, busy, busy, GOOD])
+    used = _fake_client(monkeypatch, [_busy(), _busy(), GOOD])
     res = gemini_client.generate_json([], "p", PackScan)
-    assert used == ["main"] * 4 + ["fallback"] and res.model_id == "fallback"
+    assert used == ["main", "main", "fallback"] and res.model_id == "fallback"
+
+
+def test_both_models_429_is_quota_exhausted(monkeypatch):
+    used = _fake_client(monkeypatch, [_busy()] * 10)
+    with pytest.raises(gemini_client.GeminiError) as e:
+        gemini_client.generate_json([], "p", PackScan)
+    assert (e.value.http_status, e.value.code) == (429, "quota_exhausted")
+    assert used == ["main", "main", "fallback"]  # never more than 3 calls
+
+
+def test_503_is_still_busy(monkeypatch):
+    used = _fake_client(monkeypatch, [_busy(429), _busy(503), _busy(429)])  # main's last answer was 503
+    with pytest.raises(gemini_client.GeminiError) as e:
+        gemini_client.generate_json([], "p", PackScan)
+    assert e.value.code == "gemini_busy" and len(used) == 3
+
+
+def test_bad_json_retry_stays_within_3_calls(monkeypatch):
+    used = _fake_client(monkeypatch, [_busy(), _busy(), "{oops", GOOD])
+    with pytest.raises(gemini_client.GeminiError) as e:
+        gemini_client.generate_json([], "p", PackScan)
+    assert e.value.code == "gemini_bad_json" and len(used) == 3
+
+
+def test_quota_exhausted_http_429_without_cache(client, cache_dir, monkeypatch):
+    used = _fake_client(monkeypatch, [_busy()] * 10)
+    monkeypatch.setattr(gemini_client.get_settings(), "DEMO_CACHE", False)
+    check_id = client.post("/api/checks").json()["check_id"]
+    r = client.post(f"/api/checks/{check_id}/packs", files={"images": ("a.jpg", JPG_A, "image/jpeg")})
+    assert r.status_code == 429 and r.json()["error"] == "quota_exhausted" and len(used) == 3
 
 
 def test_gemini_bad_json_retried_once(monkeypatch):
@@ -164,3 +198,170 @@ def test_gemini_403_is_setup(monkeypatch):
     with pytest.raises(gemini_client.GeminiError) as e:
         gemini_client.generate_json([], "p", PackScan)
     assert e.value.code == "gemini_setup"
+
+
+# ---- demo cache fallback (no network: Gemini is faked) ----
+
+JPG_A = b"\xff\xd8\xff" + b"A" * 64  # not decodable: shrink_image passes it through unchanged
+JPG_B = b"\xff\xd8\xff" + b"B" * 64
+
+
+@pytest.fixture
+def cache_dir(tmp_path, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "CACHE_DIR", tmp_path / "cache")
+    return tmp_path / "cache"
+
+
+def _seed(images, scan, model="saved-model"):
+    from app.services import demo_cache
+    demo_cache.write(demo_cache.cache_key("packs", images), "packs", model, scan.model_dump())
+
+
+def test_cache_used_when_gemini_fails(cache_dir, monkeypatch):
+    from app.services import extract
+    busy = gemini_client.errors.APIError(429, {"error": {"message": "quota", "status": "RESOURCE_EXHAUSTED"}})
+    _fake_client(monkeypatch, [busy] * 5)
+    monkeypatch.setattr(gemini_client.get_settings(), "DEMO_CACHE", False)
+    _seed([JPG_A], PackScan(items=[_item()], image_issue="none"))
+    r = extract.extract_packs([(JPG_A, "image/jpeg")])
+    assert r.cached and r.model_id == "saved-model" and r.scan.items[0].brand_name == "Panadol"
+
+
+def test_no_cache_keeps_gemini_error(cache_dir, monkeypatch):
+    from app.services import extract
+    busy = gemini_client.errors.APIError(429, {"error": {"message": "quota", "status": "RESOURCE_EXHAUSTED"}})
+    _fake_client(monkeypatch, [busy] * 5)
+    with pytest.raises(gemini_client.GeminiError) as e:
+        extract.extract_packs([(JPG_A, "image/jpeg")])
+    assert e.value.code == "quota_exhausted"
+
+
+def test_demo_cache_combines_per_image_answers(cache_dir, monkeypatch):
+    from app.services import extract
+    used = _fake_client(monkeypatch, [])
+    monkeypatch.setattr(gemini_client.get_settings(), "DEMO_CACHE", True)
+    _seed([JPG_A], PackScan(items=[_item(brand_name="A")], image_issue="none"))
+    _seed([JPG_B], PackScan(items=[_item(brand_name="B")], image_issue="none"))
+    r = extract.extract_packs([(JPG_B, "image/jpeg"), (JPG_A, "image/jpeg")])
+    assert used == [] and r.cached
+    assert [(it.brand_name, it.image_index) for it in r.scan.items] == [("B", 0), ("A", 1)]
+
+
+def test_multi_image_success_saves_per_image(cache_dir, monkeypatch):
+    from app.services import extract
+    two = PackScan(items=[_item(brand_name="A", image_index=0), _item(brand_name="B", image_index=1)],
+                   image_issue="none").model_dump_json()
+    _fake_client(monkeypatch, [two])
+    extract.extract_packs([(JPG_A, "image/jpeg"), (JPG_B, "image/jpeg")])
+    _fake_client(monkeypatch, [])
+    monkeypatch.setattr(gemini_client.get_settings(), "DEMO_CACHE", True)
+    r = extract.extract_packs([(JPG_B, "image/jpeg")])
+    assert r.cached and r.scan.items[0].brand_name == "B" and r.scan.items[0].image_index == 0
+
+
+# ---- P4: prescription, confirm, compare (extractors mocked) ----
+
+def _mock_rx(monkeypatch, scan, cached=False):
+    from app.schemas import RxScan  # noqa: F401
+    from app.services.extract import RxExtraction
+    monkeypatch.setattr(checks_router, "extract_prescription",
+                        lambda data, mime: RxExtraction(scan, cached, "mock-model", 10))
+
+
+def _rx(*lines, issue="none"):
+    from app.schemas import RxLine, RxScan
+    return RxScan(lines=[RxLine(**ln) for ln in lines], image_issue=issue)
+
+
+AUG = dict(line_no=1, drug_text="Augmentn", strength="625mg", frequency_raw="1+0+1", duration_raw="5 days",
+           legibility="partial", confidence=0.62)
+BRU = dict(line_no=2, drug_text="Brufen", strength="400mg", frequency_raw="SOS", legibility="clear", confidence=0.9)
+
+
+def test_full_prescription_flow(client, monkeypatch):
+    check_id = client.post("/api/checks").json()["check_id"]
+    assert client.post(f"/api/checks/{check_id}/compare").json()["error"] == "validation"  # 422 before confirm
+
+    _mock_rx(monkeypatch, _rx(AUG, BRU), cached=True)
+    r = client.post(f"/api/checks/{check_id}/prescription", files={"image": ("rx.png", PNG, "image/png")})
+    assert r.status_code == 200 and r.json()["cached"] is True
+    lines = r.json()["lines"]
+    assert [ln["confirmed"] for ln in lines] == [False, False]
+    assert client.post(f"/api/checks/{check_id}/compare").status_code == 422  # draft is not confirmed
+
+    # PUT must list every line exactly once
+    one = [{"id": lines[0]["id"], "drug_text": "Augmentin"}]
+    assert client.put(f"/api/checks/{check_id}/prescription", json={"lines": one}).status_code == 422
+    edits = [
+        {"id": lines[0]["id"], "drug_text": "Augmentin", "strength": "625mg", "frequency_raw": "1+0+1",
+         "duration_raw": "5 days"},
+        {"id": lines[1]["id"], "drug_text": "Brufen", "strength": "400mg", "frequency_raw": "SOS", "duration_raw": ""},
+    ]
+    r = client.put(f"/api/checks/{check_id}/prescription", json={"lines": edits})
+    assert r.status_code == 200
+    assert [(ln["confirmed"], ln["edited"]) for ln in r.json()["lines"]] == [(True, True), (True, False)]
+
+    _mock_extract(monkeypatch, PackScan(items=[
+        _item(brand_name="Augmentin", generic_name="amoxicillin", strength="625 mg", batch_no="X1", image_index=0),
+        _item(brand_name="Panadol", generic_name="paracetamol", strength="500mg", batch_no="B.No. 380531", image_index=1),
+    ], image_issue="none"))
+    packs = client.post(f"/api/checks/{check_id}/packs",
+                        files=[("images", ("a.png", PNG, "image/png")), ("images", ("b.png", PNG, "image/png"))]).json()
+    r = client.post(f"/api/checks/{check_id}/compare")
+    assert r.status_code == 200
+    body = r.json()
+    assert [(x["status"], x["pack_id"]) for x in body["results"]] == [
+        ("MATCHES_READING", packs["packs"][0]["id"]), ("NOT_FOUND_IN_PACKS", None)]
+    assert body["results"][0]["schedule_ur"] == "صبح ایک، رات ایک، ۵ دن تک"
+    assert body["results"][0]["schedule_en"] == "Morning: 1, Night: 1, for 5 days"
+    assert body["extra_packs"] == [{"pack_id": packs["packs"][1]["id"], "status": "NOT_ON_PRESCRIPTION"}]
+    assert body["overall"] == "RED"  # the extra pack's batch is in DRAP alert 59
+    assert body["english_summary"].startswith("Problem found.")
+
+    got = client.get(f"/api/checks/{check_id}").json()
+    assert got["status"] == "compared" and got["overall"] == "RED" and got["compare"] == body
+    assert got["urdu_summary"] == body["urdu_summary"]
+    # re-posting the prescription after compare is not allowed
+    r = client.post(f"/api/checks/{check_id}/prescription", files={"image": ("rx.png", PNG, "image/png")})
+    assert r.status_code == 422
+
+
+def test_prescription_retake_saves_no_draft(client, monkeypatch):
+    check_id = client.post("/api/checks").json()["check_id"]
+    _mock_rx(monkeypatch, _rx(AUG, issue="blur"))
+    r = client.post(f"/api/checks/{check_id}/prescription", files={"image": ("rx.png", PNG, "image/png")})
+    assert r.status_code == 200 and r.json()["image_issue"] == "blur" and r.json()["lines"] == []
+    assert client.get(f"/api/checks/{check_id}").json()["status"] == "new"
+
+
+def test_prescription_needs_exactly_one_photo(client, monkeypatch):
+    _mock_rx(monkeypatch, _rx(AUG))
+    check_id = client.post("/api/checks").json()["check_id"]
+    files = [("image", ("a.png", PNG, "image/png")), ("image", ("b.png", PNG, "image/png"))]
+    r = client.post(f"/api/checks/{check_id}/prescription", files=files)
+    assert r.status_code == 400 and r.json()["error"] == "bad_file"
+    assert client.put("/api/checks/999/prescription", json={"lines": []}).status_code == 404
+
+
+def test_compare_with_zero_packs(client, monkeypatch):
+    _mock_rx(monkeypatch, _rx(BRU))
+    check_id = client.post("/api/checks").json()["check_id"]
+    ln = client.post(f"/api/checks/{check_id}/prescription", files={"image": ("rx.png", PNG, "image/png")}).json()["lines"][0]
+    client.put(f"/api/checks/{check_id}/prescription", json={"lines": [{"id": ln["id"], "drug_text": "Brufen",
+                                                                       "strength": "400mg", "frequency_raw": "SOS"}]})
+    body = client.post(f"/api/checks/{check_id}/compare").json()
+    assert body["results"][0]["status"] == "NOT_FOUND_IN_PACKS" and body["overall"] == "AMBER"
+
+
+def test_prescription_cache_fallback(cache_dir, monkeypatch):
+    from app.services import demo_cache, extract
+    _fake_client(monkeypatch, [_busy()] * 5)
+    monkeypatch.setattr(gemini_client.get_settings(), "DEMO_CACHE", False)
+    with pytest.raises(gemini_client.GeminiError) as e:
+        extract.extract_prescription(JPG_A, "image/jpeg")
+    assert e.value.code == "quota_exhausted"
+    demo_cache.write(demo_cache.cache_key("prescription", [JPG_A]), "prescription", "saved", _rx(AUG).model_dump())
+    _fake_client(monkeypatch, [_busy()] * 5)
+    r = extract.extract_prescription(JPG_A, "image/jpeg")
+    assert r.cached and r.scan.lines[0].drug_text == "Augmentn"

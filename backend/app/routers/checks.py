@@ -1,4 +1,4 @@
-"""Checks: create, packs, get (P2). Prescription, compare and speak come in P4/P5."""
+"""Checks: create, packs, get (P2); prescription, confirm, compare (P4). Speak comes in P5."""
 from datetime import date, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -6,16 +6,20 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Alert, AlertBatch, Check, Pack
-from app.schemas import AlertRef, CheckCreated, CheckOut, LineOut, PackOut, PacksResponse
+from app.models import Alert, AlertBatch, Check, Pack, RxLineRow
+from app.schemas import (AlertRef, CheckCreated, CheckOut, CompareLineOut, CompareOut, ExtraPackOut, LineOut,
+                         LinesResponse, PackOut, PacksResponse, PrescriptionPut, PrescriptionResponse)
+from app.services import compare as cmp
+from app.services import schedule_ur
 from app.services.expiry import expiry_status, parse_expiry
-from app.services.extract import extract_packs
+from app.services.extract import extract_packs, extract_prescription
 from app.services.matcher import AlertBatchRef, alert_status, batch_norm
 
 router = APIRouter()
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_PACK_FILES = 4
+EDITABLE = ("drug_text", "strength", "frequency_raw", "duration_raw")
 
 
 def api_error(status: int, code: str, detail: str) -> HTTPException:
@@ -38,7 +42,8 @@ def read_images(files: list[UploadFile] | None, min_n: int, max_n: int) -> list[
     if not files:
         raise api_error(400, "bad_file", "No photo was uploaded.")
     if not min_n <= len(files) <= max_n:
-        raise api_error(400, "bad_file", f"Upload {min_n} to {max_n} photos (got {len(files)}).")
+        want = f"exactly {min_n} photo" if min_n == max_n == 1 else f"{min_n} to {max_n} photos"
+        raise api_error(400, "bad_file", f"Upload {want} (got {len(files)}).")
     out = []
     for f in files:
         data = f.file.read(MAX_BYTES + 1)
@@ -75,6 +80,16 @@ def pack_out(p: Pack) -> PackOut:
     )
 
 
+def _clear_compare(check: Check) -> None:
+    check.overall = check.urdu_summary = check.compare_json = None
+    if check.status == "compared":
+        check.status = "rx_confirmed"
+
+
+def line_out(r: RxLineRow) -> LineOut:
+    return LineOut.model_validate(r, from_attributes=True)
+
+
 @router.post("/checks", response_model=CheckCreated)
 def create_check(db: Session = Depends(get_db)):
     check = Check(status="new")
@@ -96,6 +111,7 @@ def upload_packs(check_id: int, images: list[UploadFile] | None = File(None), db
     ]
     today = date.today()
 
+    _clear_compare(check)  # new packs: an earlier compare no longer applies
     db.execute(delete(Pack).where(Pack.check_id == check.id))  # each upload replaces the packs
     db.expire(check, ["packs"])
     rows = []
@@ -135,7 +151,101 @@ def read_check(check_id: int, db: Session = Depends(get_db)):
     return CheckOut(
         check_id=c.id, created_at=created, status=c.status, overall=c.overall, model_id=c.model_id,
         urdu_summary=c.urdu_summary,
-        lines=[LineOut.model_validate(line, from_attributes=True) for line in c.lines],
+        lines=[line_out(line) for line in c.lines],
         packs=[pack_out(p) for p in c.packs],
         compare=c.compare_json,
     )
+
+
+@router.post("/checks/{check_id}/prescription", response_model=PrescriptionResponse)
+def upload_prescription(check_id: int, image: list[UploadFile] | None = File(None), db: Session = Depends(get_db)):
+    """Gemini reads the prescription; the lines are saved as a draft for the user to confirm (SPEC 9)."""
+    check = get_check(db, check_id)
+    if check.status == "compared":
+        raise api_error(422, "validation", "This check was already compared. Start a new check for a new prescription.")
+    [(data, mime)] = read_images(image, 1, 1)
+    result = extract_prescription(data, mime)  # GeminiError is turned into an error response by main.py
+    scan = result.scan
+    if result.model_id:
+        check.model_id = result.model_id
+    check.latency_ms = result.latency_ms
+    if scan.image_issue != "none":
+        db.commit()  # RETAKE (workflow 04): unclear photo, no draft saved
+        return PrescriptionResponse(lines=[], image_issue=scan.image_issue, cached=result.cached)
+
+    db.execute(delete(RxLineRow).where(RxLineRow.check_id == check.id))  # re-posting replaces the draft
+    db.expire(check, ["lines"])
+    rows = [
+        RxLineRow(check_id=check.id, line_no=ln.line_no, drug_text=ln.drug_text, strength=ln.strength,
+                  dosage_form=ln.dosage_form, frequency_raw=ln.frequency_raw, duration_raw=ln.duration_raw,
+                  notes=ln.notes, legibility=ln.legibility, confidence=ln.confidence,
+                  confirmed=False, edited=False, raw_json=ln.model_dump())
+        for ln in scan.lines
+    ]
+    db.add_all(rows)
+    check.status = "rx_draft"
+    db.commit()
+    rows.sort(key=lambda r: (r.line_no, r.id))
+    return PrescriptionResponse(lines=[line_out(r) for r in rows], image_issue="none", cached=result.cached)
+
+
+@router.put("/checks/{check_id}/prescription", response_model=LinesResponse)
+def confirm_prescription(check_id: int, body: PrescriptionPut, db: Session = Depends(get_db)):
+    """The user's confirmed (and maybe edited) lines. Edits existing lines only (decision 9)."""
+    check = get_check(db, check_id)
+    rows = {r.id: r for r in check.lines}
+    if not rows:
+        raise api_error(422, "validation", "Upload a prescription before confirming it.")
+    ids = [ln.id for ln in body.lines]
+    if len(ids) != len(set(ids)) or set(ids) != set(rows):
+        raise api_error(422, "validation", "Send every prescription line exactly once, with its id.")
+    for edit in body.lines:
+        r = rows[edit.id]
+        read = r.raw_json or {}
+        for field in EDITABLE:
+            setattr(r, field, getattr(edit, field))
+        r.edited = any((getattr(edit, f) or None) != (read.get(f) or None) for f in EDITABLE)  # vs. what Gemini read
+        r.confirmed = True
+    _clear_compare(check)
+    check.status = "rx_confirmed"
+    db.commit()
+    return LinesResponse(lines=[line_out(r) for r in sorted(rows.values(), key=lambda r: (r.line_no, r.id))])
+
+
+@router.post("/checks/{check_id}/compare", response_model=CompareOut)
+def compare_check(check_id: int, db: Session = Depends(get_db)):
+    """Python compares the confirmed lines with the packs and builds the schedule (SPEC 8.4-8.9). No AI."""
+    check = get_check(db, check_id)
+    if check.status not in ("rx_confirmed", "compared"):
+        raise api_error(422, "validation", "Confirm the prescription lines (\"Looks right\") before comparing.")
+    lines = [ln for ln in check.lines if ln.confirmed]
+    packs = {p.id: p for p in check.packs}
+    result = cmp.compare(
+        [cmp.LineIn(ln.id, ln.line_no, ln.drug_text, ln.strength, ln.legibility, ln.edited) for ln in lines],
+        [cmp.PackIn(p.id, p.image_index, p.brand_name, p.generic_name, p.strength, p.alert_status, p.expiry_status)
+         for p in packs.values()],
+    )
+    line_by_id = {ln.id: ln for ln in lines}
+    out, summary_lines = [], []
+    for r in result.results:
+        ln, pack = line_by_id[r.line_id], packs.get(r.pack_id)
+        s_ur, s_en = schedule_ur.line_schedule(
+            ln.frequency_raw, ln.duration_raw,
+            strength_differs=r.status == "STRENGTH_DIFFERS",
+            alert_no=pack.alert.alert_no if pack and pack.alert_status == "ALERT_MATCH" and pack.alert else None,
+            expired=bool(pack and pack.expiry_status == "EXPIRED"),
+        )
+        out.append(CompareLineOut(line_id=r.line_id, pack_id=r.pack_id, status=r.status, name_score=r.name_score,
+                                  schedule_ur=s_ur, schedule_en=s_en))
+        summary_lines.append((ln.drug_text, s_ur, s_en))
+    urdu_summary, english_summary = schedule_ur.summaries(result.overall, summary_lines)
+    response = CompareOut(
+        results=out,
+        extra_packs=[ExtraPackOut(pack_id=i, status="NOT_ON_PRESCRIPTION") for i in result.extra_pack_ids],
+        overall=result.overall, urdu_summary=urdu_summary, english_summary=english_summary,
+    )
+    check.overall, check.urdu_summary = result.overall, urdu_summary
+    check.compare_json = response.model_dump()
+    check.status = "compared"
+    db.commit()
+    return response
