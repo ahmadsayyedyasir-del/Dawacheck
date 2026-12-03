@@ -1,0 +1,38 @@
+{
+  "_note": "DRAP alerts loaded when the alerts table is empty. Both entries below are UNVERIFIED samples: check every field against the DRAP page before the demo. Fields set to null are unknown.",
+  "_template": {
+    "alert_no": "string, DRAP alert number",
+    "alert_date": "YYYY-MM-DD or null",
+    "product_name": "string, brand + strength as in the alert",
+    "generic_name": "string or null",
+    "manufacturer": "string or null",
+    "classification": "falsified | substandard | unregistered | recall",
+    "reason": "string",
+    "source_url": "string, link to the DRAP page",
+    "batch_nos": ["string, batch numbers exactly as printed in the alert"]
+  },
+  "alerts": [
+    {
+      "alert_no": "59",
+      "alert_date": null,
+      "product_name": "Sandostatin LAR 20mg",
+      "generic_name": "octreotide",
+      "manufacturer": null,
+      "classification": "falsified",
+      "reason": "Falsified product (to verify against DRAP alert 59)",
+      "source_url": "https://www.dra.gov.pk/category/safety_info/product_recalls",
+      "batch_nos": ["380531"]
+    },
+    {
+      "alert_no": "53",
+      "alert_date": null,
+      "product_name": "Hexaxim",
+      "generic_name": null,
+      "manufacturer": null,
+      "classification": "falsified",
+      "reason": "Falsified product (to verify against DRAP alert 53)",
+      "source_url": "https://www.dra.gov.pk/category/safety_info/product_recalls",
+      "batch_nos": ["X3H421VA"]
+    }
+  ]
+}

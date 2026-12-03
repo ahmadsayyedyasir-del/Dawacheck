@@ -1,0 +1,16 @@
+# secrets
+.env
+backend/.env
+
+# local data (SQLite DB + demo cache)
+backend/data/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
