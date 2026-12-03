@@ -54,7 +54,7 @@ The user uploads two kinds of photos: one photo of the prescription and photos o
 | | Gemini (AI) | Python (our code) |
 |---|---|---|
 | **Job** | **Reads** photos and fills in a form | **Decides** every result |
-| **Example** | "This box says Panadol, 500 mg, Batch 380531, EXP 03/2027" | "500 mg matches the prescription. Batch 380531 is in DRAP alert 59. Not expired." |
+| **Example** | "This box says Panadol, 500 mg, Batch PX2611, EXP 03/2027" | "500 mg matches the prescription. Batch PX2611 is not in any saved DRAP alert. Not expired." |
 | **Can it make mistakes?** | Yes, so we ask the user to confirm its reading | It follows fixed rules, so it gives the same answer every time |
 
 **Simple rule to remember:** *Gemini reads. Python decides.*
