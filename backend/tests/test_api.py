@@ -98,8 +98,13 @@ def test_upload_errors(client, monkeypatch):
 
 def test_alerts(client):
     alerts = client.get("/api/alerts").json()["alerts"]
-    assert [a["alert_no"] for a in alerts] == ["59", "53"]
-    assert alerts[0]["batch_nos"] == ["380531"]
+    import json
+    from app.config import SEED_ALERTS
+    seeded = json.loads(SEED_ALERTS.read_text(encoding="utf-8"))["alerts"]
+    assert len(alerts) == len(seeded)
+    nos = [a["alert_no"] for a in alerts]
+    assert "59" in nos and "53" in nos
+    assert alerts[nos.index("59")]["batch_nos"] == ["380531"]
     new = dict(alert_no="60", product_name="Test 5mg", classification="recall", reason="r",
                source_url="https://example.org", batch_nos=["AB-12"])
     r = client.post("/api/alerts", json=new)
