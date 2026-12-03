@@ -65,18 +65,22 @@ The output is result cards plus a medicine schedule in Urdu, with a simple Engli
 | Database | SQLite through SQLAlchemy 2.0 with portable column types only, so moving to Postgres later only means changing `DATABASE_URL`. No Alembic: run `create_all` on startup. |
 
 - **Forbidden:** PostgreSQL, Docker, LangChain, LangGraph, auth, deployment, extra UI libraries, a router library.
-- **Version pins:** versions are unpinned in P1. P2 pins the versions that actually install on Python 3.12.
+- **Version pins:** pinned in P2 to the versions installed on Python 3.12.10: fastapi 0.165.0, uvicorn 0.55.0, SQLAlchemy 2.1.9, pydantic 2.14.4, pydantic-settings 2.16.4, python-multipart 0.0.34, google-genai 3.7.0, pytest 9.2.0, httpx 0.29.0.
 - **Tailwind v4:** no `tailwind.config.js`. Use the `@tailwindcss/vite` plugin and `@import "tailwindcss";` in `index.css`.
 
 ### Windows 11 run commands (copy these into README in P5)
 
+The venv lives at the **repo root** (`dawacheck\.venv`), not in `backend\`.
+
 ```powershell
-# backend
-cd backend
+# one-time setup (from the repo root)
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-copy .env.example .env
+pip install -r backend\requirements.txt
+copy backend\.env.example backend\.env
+
+# backend (venv active)
+cd backend
 uvicorn app.main:app --reload --port 8000
 
 # frontend
@@ -86,6 +90,7 @@ npm run dev
 
 # tests (from backend, venv active)
 pytest -q
+# or without activating:  cd backend; ..\.venv\Scripts\python -m pytest -q
 ```
 
 ---
@@ -287,9 +292,9 @@ dawacheck/
 | Variable                  | Default                           | Meaning                                                                                                       |
 | ------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `GEMINI_API_KEY`        | *(empty)*                       | Gemini key. **Never print, log or return it.** `/health` reports only `gemini_key_set: true/false`. |
-| `GEMINI_MODEL`          | `gemini-3.8-flash`              | Extraction model. **Verify in P2** against `client.models.list()`.                                    |
-| `GEMINI_FALLBACK_MODEL` | *(empty)*                       | Used after repeated 429s. If empty, there is no fallback. Fill in during P2.                                  |
-| `GEMINI_TTS_MODEL`      | *(empty)*                       | Speech model. If empty, `/speak` returns 501 with text. Fill in during P5.                                  |
+| `GEMINI_MODEL`          | `gemini-3.8-flash`              | Extraction model. Verified in P2 with `client.models.list()`.                                         |
+| `GEMINI_FALLBACK_MODEL` | `gemini-3.7-flash` (in .env.example) | Used after repeated 429s. If empty, there is no fallback. Verified in P2 with `client.models.list()`.  |
+| `GEMINI_TTS_MODEL`      | *(empty)*                       | Speech model. If empty, `/speak` returns 501 with text. P2 check: no TTS model is available on our key, so it stays empty and `/speak` returns 501 + text. |
 | `DATABASE_URL`          | `sqlite:///./data/dawacheck.db` | Relative to `backend/`. Changing it is enough to move to Postgres later.                                    |
 | `DEMO_CACHE`            | `0`                             | `1` = replay saved Gemini answers when the key exists.                                                      |
 | `GEMINI_TIMEOUT_S`      | `25`                            | Per-call timeout in seconds.                                                                                  |
@@ -400,7 +405,7 @@ resp = client.models.generate_content(
 parsed = resp.parsed   # then validate again with Pydantic
 ```
 
-**Verify in P2:** these signatures, `thinking_level`, and the timeout option all need checking against the installed SDK. Report any difference before working around it.
+**Verified in P2 (google-genai 3.7.0):** these signatures match. `ThinkingConfig(thinking_level="low")` is accepted. The per-call timeout is `GenerateContentConfig(http_options=types.HttpOptions(timeout=<milliseconds>))`. API errors are `google.genai.errors.APIError` with `.code`; timeouts and connection failures surface as `httpx.TimeoutException` / `httpx.TransportError`.
 
 ### 7.2 Schemas (Pydantic, in `schemas.py`)
 
@@ -548,10 +553,10 @@ This keeps the priority STRENGTH_DIFFERS > SAME_GENERIC_DIFFERENT_BRAND > MATCHE
 Evaluated over every line status, every `NOT_ON_PRESCRIPTION`, and every pack's `alert_status` and `expiry_status`:
 
 - **RED** if any `ALERT_MATCH`, `EXPIRED` or `STRENGTH_DIFFERS`.
-- **AMBER** if any `POSSIBLE_MATCH`, `UNREADABLE`, `EXPIRES_SOON`, `CHECK_WITH_PHARMACIST`, `NOT_FOUND_IN_PACKS`, `NOT_ON_PRESCRIPTION` or `SAME_GENERIC_DIFFERENT_BRAND`.
+- **AMBER** if any `POSSIBLE_MATCH`, `UNREADABLE`, `EXPIRES_SOON`, expiry `UNKNOWN`, `CHECK_WITH_PHARMACIST`, `NOT_FOUND_IN_PACKS`, `NOT_ON_PRESCRIPTION` or `SAME_GENERIC_DIFFERENT_BRAND`.
 - Otherwise **GREY**.
 
-> Open question: expiry `UNKNOWN` is not in the AMBER list, so a pack with an unreadable expiry can still be GREY. The GREY wording ("in what we could read") stays honest, but the team should decide before P4 whether UNKNOWN should make it AMBER.
+> Decision (P2): an expiry `UNKNOWN` counts as **AMBER**, so a pack whose expiry could not be read never gives GREY.
 
 All statuses:
 
@@ -862,7 +867,7 @@ Rules for every test:
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------- | ----------- |
 | **P0** Plan                               | Read docs, plan, questions                                                                                                                                                                                                                                                                               | none                                                                                       | Plan approved                                            | Done        |
 | **P1** Spec + skeleton                    | SPEC.md, folder tree with empty modules, requirements.txt, .env.example, .gitignore, pytest.ini, seed/alerts.json, both prompt files                                                                                                                                                                     | none                                                                                       | The tree exists and SPEC.md matches the agreed plan      | Done        |
-| **P2** Backend core                       | config, db, models, schemas, seed loading, matcher, expiry, gemini_client + extract_packs, demo_cache, routers: health, checks (create, packs, get), alerts. Verify model names and SDK signatures; pin deps.                                                                                            | `pytest -q tests/test_matcher.py tests/test_expiry.py tests/test_api.py` (Gemini mocked) | Those tests pass and `/docs` works                     | Not started |
+| **P2** Backend core                       | config, db, models, schemas, seed loading, matcher, expiry, gemini_client + extract_packs, demo_cache, routers: health, checks (create, packs, get), alerts. Verify model names and SDK signatures; pin deps.                                                                                            | `pytest -q tests/test_matcher.py tests/test_expiry.py tests/test_api.py` (Gemini mocked) | Those tests pass and `/docs` works                     | Done        |
 | **P3** Frontend core                      | Vite + Tailwind app, api.js, App, NewCheck (medicines), Results (pack cards), Alerts, UploadZone, ResultCard, StatusBadge, Disclaimer                                                                                                                                                                    | `npm run build`                                                                          | Uploading packs shows cards                              | Not started |
 | **P4** Prescription + compare             | extract_prescription, POST/PUT prescription, compare.py, schedule_ur.py, /compare, ConfirmRx + RxTable, full Results                                                                                                                                                                                     | `pytest -q tests/test_compare.py tests/test_schedule.py`                                 | The full flow works end to end                           | Not started |
 | **P5** Audio + README                     | tts.py, /speak with 501 fallback, AudioButton. README: Windows 11 setup and run commands, env vars, AI tools used (Claude Code, Gemini model IDs), built before vs at the event, DRAP source links, disclaimer                                                                                           | one `Invoke-WebRequest` to `/speak`                                                    | WAV plays, or 501 with text and the text stays on screen | Not started |
@@ -888,7 +893,8 @@ Revnix gave **written permission** to build before the event (Plan A). Update th
 | Folder tree with empty modules, requirements.txt, .env.example, .gitignore, pytest.ini | Before the event (P1) | Skeleton only, no logic                                              |
 | backend/seed/alerts.json                                                               | Before the event (P1) | 2 unverified sample DRAP alerts (59, 53)                             |
 | backend/app/prompts/packs.txt, prescription.txt                                        | Before the event (P1) | Agreed prompt text                                                   |
-| P2–P5 code                                                                            | Not built yet         | Record "before" or "at the event" as each phase lands                |
+| P2 backend core (config, db, models, schemas, seed, matcher, expiry, Gemini client, extract_packs, demo cache, health/checks/alerts routers, tests) | Before the event (P2) | Pinned deps; Gemini mocked in tests |
+| P3–P5 code                                                                            | Not built yet         | Record "before" or "at the event" as each phase lands                |
 | Test photos                                                                            |                       | Teammate-written prescriptions with fake names; no real patient data |
 
-AI tools used: **Claude Code** for planning and code, and **Gemini** at runtime. The exact model IDs are filled in after P2 verifies them.
+AI tools used: **Claude Code** for planning and code, and **Gemini** at runtime. Model IDs verified in P2: `gemini-3.8-flash` (extraction), `gemini-3.7-flash` (fallback); no TTS model on our key.
