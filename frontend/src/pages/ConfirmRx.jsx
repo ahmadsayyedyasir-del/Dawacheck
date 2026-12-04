@@ -4,7 +4,7 @@ import RxTable, { isUnsure } from "../components/RxTable.jsx";
 import ErrorBanner from "../components/ErrorBanner.jsx";
 import Disclaimer from "../components/Disclaimer.jsx";
 
-const EDITABLE = ["drug_text", "strength", "frequency_raw", "duration_raw"];
+const EDITABLE = ["drug_text", "strength", "frequency_raw", "duration_raw", "notes"];
 
 // The user checks Gemini's reading of the prescription before anything is compared (safety rule 4).
 // "Looks right" → PUT prescription → POST packs (if any) → POST compare → GET check → Results.
