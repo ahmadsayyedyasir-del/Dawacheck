@@ -54,3 +54,10 @@ export const confirmPrescription = (checkId, lines) =>
   });
 
 export const compareCheck = (checkId) => request(`/checks/${checkId}/compare`, { method: "POST" });
+
+export const addAlert = (alert) =>
+  request("/alerts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(alert),
+  });

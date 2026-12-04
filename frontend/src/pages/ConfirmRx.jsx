@@ -81,11 +81,11 @@ export default function ConfirmRx({ draft, onResults, onStartOver }) {
             type="button"
             onClick={confirm}
             disabled={Boolean(busy) || lines.length === 0 || missingName}
-            className="rounded-md bg-ink px-5 py-3.5 font-print text-lg font-bold text-sheet disabled:cursor-not-allowed disabled:opacity-40"
+            className="w-full rounded-md bg-ink px-5 py-3.5 font-print text-lg font-bold text-sheet disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
           >
             {busy || "Looks right"}
           </button>
-          <button type="button" onClick={onStartOver} disabled={Boolean(busy)} className="text-sm underline">
+          <button type="button" onClick={onStartOver} disabled={Boolean(busy)} className="px-2 py-3 text-sm underline">
             Start again
           </button>
         </div>

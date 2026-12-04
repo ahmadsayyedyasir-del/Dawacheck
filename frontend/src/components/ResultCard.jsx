@@ -11,18 +11,18 @@ export default function ResultCard({ pack, status, nested = false }) {
     <article className={nested ? "overflow-hidden rounded-md border border-rule" : "overflow-hidden rounded-lg border border-rule bg-sheet"}>
       <header className="px-4 pt-4 pb-3">
         <p className="text-xs text-ink-soft">Photo {pack.image_index + 1}</p>
-        <h3 className="font-print text-2xl font-bold leading-tight">{title}</h3>
+        <h3 className="font-print text-2xl font-bold leading-tight break-words">{title}</h3>
         {sub && <p className="text-sm text-ink-soft">{sub}</p>}
       </header>
 
       <dl className="foil grid grid-cols-2 gap-x-4 px-4 py-2.5">
         <div>
           <dt className="text-xs text-ink-soft">Batch</dt>
-          <dd className="text-xl font-semibold tracking-wide">{pack.batch_no || "—"}</dd>
+          <dd className="break-words text-xl font-semibold tracking-wide">{pack.batch_no || "—"}</dd>
         </div>
         <div>
           <dt className="text-xs text-ink-soft">Expiry</dt>
-          <dd className="text-xl font-semibold tracking-wide">{pack.exp_raw || "—"}</dd>
+          <dd className="break-words text-xl font-semibold tracking-wide">{pack.exp_raw || "—"}</dd>
         </div>
       </dl>
 
@@ -74,7 +74,7 @@ export function RxLineCard({ line, result, pack }) {
           Prescription line {line.line_no}
           {line.edited && " · edited by you"}
         </p>
-        <h3 className="font-print text-2xl font-bold leading-tight">{title}</h3>
+        <h3 className="font-print text-2xl font-bold leading-tight break-words">{title}</h3>
         <p className="text-sm text-ink-soft">
           {[line.frequency_raw, line.duration_raw].filter(Boolean).join(" · ") || "No dose written"}
         </p>
