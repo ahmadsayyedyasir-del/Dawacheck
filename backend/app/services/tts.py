@@ -77,9 +77,14 @@ def _generate(model: str, text: str, api_key: str, timeout_s: float) -> bytes:
     """One Gemini TTS call with a hard wall-clock limit (same thread pattern as gemini_client)."""
     box: dict = {}
 
+    # Keep a reference to the client for the whole call: a temporary genai.Client is garbage-collected (and its
+    # HTTP connection closed) as soon as only `.models` is held, which fails with "client has been closed".
+    # speech_config exists only in the v1beta API; this SDK version sends requests to v1 by default.
+    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1beta"))
+
     def run():
         try:
-            box["resp"] = genai.Client(api_key=api_key).models.generate_content(
+            box["resp"] = client.models.generate_content(
                 model=model,
                 contents=text,
                 config=types.GenerateContentConfig(
