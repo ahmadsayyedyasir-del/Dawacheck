@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { deleteAlert, getAlerts } from "../api.js";
 import ErrorBanner from "../components/ErrorBanner.jsx";
 import AlertForm from "../components/AlertForm.jsx";
-import DrapUpdates from "../components/DrapUpdates.jsx";
+import DrapReview from "../components/DrapReview.jsx";
 import ImportAlerts from "../components/ImportAlerts.jsx";
 
-const SOURCE = { seed: "built in", import: "imported", manual: "added here" };
+const SOURCE = { seed: "built in", import: "imported", manual: "added here", drap_review: "found on DRAP, approved here" };
 
 export default function Alerts() {
   const [data, setData] = useState(null); // { alerts, count, last_verified }
@@ -39,7 +39,8 @@ export default function Alerts() {
     <div>
       <h1 className="font-print text-3xl font-bold">DRAP alerts we check against</h1>
       <p className="mt-2 max-w-prose text-ink-soft">
-        Batch numbers from Drug Regulatory Authority of Pakistan alerts, each copied from its DRAP page. A batch that
+        Batch numbers from Drug Regulatory Authority of Pakistan alerts, each checked by a person against its DRAP page.
+        New alerts are found on dra.gov.pk automatically but are only used after someone approves them. A batch that
         is not in this list shows "No DRAP alert found", which does not mean the medicine is safe.
       </p>
       {data && (
@@ -50,7 +51,7 @@ export default function Alerts() {
       )}
 
       <div className="mt-6 space-y-6">
-        <DrapUpdates />
+        <DrapReview onApproved={loadAlerts} />
         <AlertForm onAdded={loadAlerts} />
         <ImportAlerts onImported={loadAlerts} />
       </div>

@@ -61,6 +61,12 @@ export default function ResultCard({ pack, status, reason, nested = false }) {
               {pack.alert.product_name}: {pack.alert.reason}
             </p>
             <p className="mt-1 font-semibold">Do not use it until a pharmacist has checked it.</p>
+            {pack.alert.verified_on && (
+              <p className="mt-1 text-xs text-ink-soft">
+                Alert batches checked by a person against DRAP on {pack.alert.verified_on}
+                {pack.alert.source === "drap_review" ? " (found on dra.gov.pk, then approved)" : ""}.
+              </p>
+            )}
             <a href={pack.alert.source_url} target="_blank" rel="noreferrer" className="mt-1 inline-block break-all underline">
               Open the DRAP page
             </a>

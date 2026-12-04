@@ -55,8 +55,38 @@ export const confirmPrescription = (checkId, lines) =>
 
 export const compareCheck = (checkId) => request(`/checks/${checkId}/compare`, { method: "POST" });
 
-// Reads DRAP's official recall RSS feed (through the backend) and lists notices not saved yet. Writes nothing.
-export const getDrapUpdates = () => request("/alerts/drap-updates");
+// ---- DRAP discovery and human review ----
+const json = (method, body) => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+// "Check DRAP now": the backend reads dra.gov.pk and saves new notices as pending. Approves nothing.
+export const runDrapDiscovery = ({ pages = 1 } = {}) =>
+  request(`/drap/discover?pages=${pages}`, { method: "POST" });
+
+// { discoveries, counts, last_run }. status / kind: comma-separated filters.
+export function getDiscoveries({ status, kind } = {}) {
+  const q = new URLSearchParams();
+  if (status) q.set("status", status);
+  if (kind) q.set("kind", kind);
+  const qs = q.toString();
+  return request(`/drap/discoveries${qs ? "?" + qs : ""}`);
+}
+
+export const getDiscovery = (id) => request(`/drap/discoveries/${id}`);
+
+// products: [{ product_name, generic_name, manufacturer, classification, reason, batch_nos: [], include }]
+export const saveDiscoveryDraft = (id, products, note) =>
+  request(`/drap/discoveries/${id}/draft`, json("PUT", { products, note }));
+
+export const approveDiscovery = (id, products, sourceChecked, note) =>
+  request(`/drap/discoveries/${id}/approve`, json("POST", { products, source_checked: sourceChecked, note }));
+
+export const rejectDiscovery = (id, reason) => request(`/drap/discoveries/${id}/reject`, json("POST", { reason }));
+
+export const deferDiscovery = (id, note) => request(`/drap/discoveries/${id}/defer`, json("POST", { note }));
 
 export const deleteAlert = (id) => request(`/alerts/${id}`, { method: "DELETE" });
 
