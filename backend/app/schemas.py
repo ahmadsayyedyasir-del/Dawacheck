@@ -1,6 +1,7 @@
 """Gemini schemas (SPEC 7.2) and API request/response models (SPEC 9)."""
 from datetime import date
 from typing import Literal
+from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -60,6 +61,9 @@ class AlertRef(BaseModel):
     alert_no: str
     classification: str
     source_url: str
+    product_name: str
+    reason: str
+    alert_date: date | None = None
 
 
 class PackOut(BaseModel):
@@ -79,8 +83,10 @@ class PackOut(BaseModel):
     confidence: float
     alert_status: str
     alert: AlertRef | None
+    alert_note: str | None = None
     expiry_status: str
     exp_date: date | None
+    expiry_note: str | None = None
 
 
 class PacksResponse(BaseModel):
@@ -117,8 +123,9 @@ class LineEdit(BaseModel):
     strength: str | None = None
     frequency_raw: str | None = None
     duration_raw: str | None = None
+    notes: str | None = None  # instructions such as "after meals", as written
 
-    @field_validator("drug_text", "strength", "frequency_raw", "duration_raw", mode="before")
+    @field_validator("drug_text", "strength", "frequency_raw", "duration_raw", "notes", mode="before")
     @classmethod
     def _strip(cls, v):
         return (v.strip() or None) if isinstance(v, str) else v  # "" means empty
@@ -137,6 +144,7 @@ class CompareLineOut(BaseModel):
     pack_id: int | None
     status: str
     name_score: float
+    reason: str = ""
     schedule_ur: str
     schedule_en: str
 
@@ -144,6 +152,7 @@ class CompareLineOut(BaseModel):
 class ExtraPackOut(BaseModel):
     pack_id: int
     status: Literal["NOT_ON_PRESCRIPTION"]
+    reason: str = ""
 
 
 class CompareOut(BaseModel):
@@ -177,7 +186,16 @@ class HealthOut(BaseModel):
     demo_cache: bool
 
 
+DRAP_HOSTS = {"dra.gov.pk", "www.dra.gov.pk"}
+
+
+def is_drap_url(url: str) -> bool:
+    u = urlparse(url.strip())
+    return u.scheme in ("http", "https") and (u.hostname or "").lower() in DRAP_HOSTS
+
+
 class AlertIn(BaseModel):
+    """One DRAP alert (one product). Used by the seed file, the import file, POST /alerts and POST /alerts/import."""
     alert_no: str = Field(min_length=1)
     alert_date: date | None = None
     product_name: str = Field(min_length=1)
@@ -185,15 +203,36 @@ class AlertIn(BaseModel):
     manufacturer: str | None = None
     classification: Classification
     reason: str = Field(min_length=1)
-    source_url: str = Field(min_length=1)
+    source_url: str = Field(min_length=1, description="The DRAP page this alert was copied from (dra.gov.pk)")
+    verified_on: date | None = Field(None, description="When a person last checked this record against source_url")
     batch_nos: list[str] = Field(min_length=1)
+
+    @field_validator("alert_no", "product_name", "reason", "source_url", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("generic_name", "manufacturer", mode="before")
+    @classmethod
+    def _strip_optional(cls, v):
+        return (v.strip() or None) if isinstance(v, str) else v
+
+    @field_validator("source_url")
+    @classmethod
+    def _drap_only(cls, v: str) -> str:
+        if not is_drap_url(v):
+            raise ValueError("source_url must be a page on dra.gov.pk, so every alert can be checked at its source")
+        return v
 
     @field_validator("batch_nos")
     @classmethod
     def _batches_normalise(cls, v: list[str]) -> list[str]:
+        v = [b.strip() for b in v]
         for b in v:
             if batch_norm(b) is None:
                 raise ValueError(f"batch number {b!r} has no letters or digits")
+        if len({batch_norm(b) for b in v}) != len(v):
+            raise ValueError("the same batch number is listed twice")
         return v
 
 
@@ -207,8 +246,41 @@ class AlertOut(BaseModel):
     classification: str
     reason: str
     source_url: str
+    verified_on: date | None
+    source: str
     batch_nos: list[str]
 
 
 class AlertsResponse(BaseModel):
     alerts: list[AlertOut]
+    count: int
+    last_verified: date | None   # newest verified_on: how fresh the saved alert data is
+
+
+class AlertsImport(BaseModel):
+    alerts: list[AlertIn] = Field(min_length=1)
+
+
+class ImportReport(BaseModel):
+    added: int
+    updated: int
+    unchanged: int
+    alerts: list[AlertOut]
+
+
+class DrapNotice(BaseModel):
+    """One item of DRAP's official product-recall RSS feed. Never contains batch numbers (the feed has none)."""
+    alert_no: str | None
+    title: str
+    link: str
+    published: str | None
+    in_database: bool
+    review_note: str | None = None  # why a person has not saved it yet (from seed/alerts.json "_pending_review")
+
+
+class DrapUpdatesOut(BaseModel):
+    feed_url: str
+    checked_at: str
+    notices: list[DrapNotice]
+    missing_count: int
+    note: str
