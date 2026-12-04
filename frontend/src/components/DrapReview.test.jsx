@@ -238,3 +238,59 @@ describe("DRAP review dashboard", () => {
     expect(c.queryByRole("button", { name: /Approve/ })).toBeNull();
   });
 });
+
+describe("DRAP review: no product read, friendly errors", () => {
+  const EMPTY = { ...ALERT_71, id: 4, alert_no: "72", issues: [], products: [], pdf_check: null };
+
+  it("offers Add product with empty fields when nothing was read", async () => {
+    const user = userEvent.setup();
+    api.getDiscoveries.mockResolvedValue(listing([EMPTY]));
+    api.approveDiscovery.mockResolvedValue({ ...EMPTY, review_status: "approved", events: [] });
+    render(<DrapReview />);
+    const c = await card("DRAP notice 72");
+    expect(c.getByText("No product was read from this page.")).toBeTruthy();
+    expect(c.queryByLabelText("Product name")).toBeNull();
+
+    await user.click(c.getByRole("button", { name: "Add product" }));
+    expect(c.getByLabelText("Product name").value).toBe("");
+    expect(c.getByLabelText("Batch numbers (comma-separated)").value).toBe("");
+    expect(c.getByLabelText("Save this product's batches").checked).toBe(true);
+    expect(c.getByRole("button", { name: "Add another product" })).toBeTruthy();
+
+    // Approving an empty product is stopped here with plain words; the backend is not called.
+    await user.click(c.getByLabelText(/compared every batch number/));
+    await user.click(c.getByRole("button", { name: "Approve and use for batch checks" }));
+    expect(c.getByText(/Product 1: add the product name\. Product 1: add at least one batch number\./)).toBeTruthy();
+    expect(api.approveDiscovery).not.toHaveBeenCalled();
+
+    await user.type(c.getByLabelText("Product name"), "Kanadex-N Cream");
+    await user.type(c.getByLabelText("Batch numbers (comma-separated)"), "L8-33");
+    await user.click(c.getByRole("button", { name: "Approve and use for batch checks" }));
+    await waitFor(() => expect(api.approveDiscovery).toHaveBeenCalledTimes(1));
+    expect(api.approveDiscovery.mock.calls[0][1][0]).toMatchObject({ product_name: "Kanadex-N Cream", batch_nos: ["L8-33"] });
+  });
+
+  it("Save edits with no product explains what to do instead of sending it", async () => {
+    const user = userEvent.setup();
+    api.getDiscoveries.mockResolvedValue(listing([EMPTY]));
+    render(<DrapReview />);
+    const c = await card("DRAP notice 72");
+    await user.click(c.getByRole("button", { name: "Save edits" }));
+    expect(c.getByText(/No product yet\. Press "Add product"/)).toBeTruthy();
+    expect(api.saveDiscoveryDraft).not.toHaveBeenCalled();
+  });
+
+  it("turns raw validation errors into friendly messages", async () => {
+    const user = userEvent.setup();
+    api.saveDiscoveryDraft.mockResolvedValue({
+      error: "validation",
+      detail: "body.products.0.product_name: String should have at least 1 character; body.products: List should have at least 1 item after validation, not 0",
+    });
+    render(<DrapReview />);
+    const c = await card("DRAP notice 71");
+    await user.click(c.getByRole("button", { name: "Save edits" }));
+    const status = await c.findByText(/Product 1: add the product name\./, { selector: "[role=status]" });
+    expect(status.textContent).toContain("Add at least one product first.");
+    expect(status.textContent).not.toMatch(/body\./);
+  });
+});
