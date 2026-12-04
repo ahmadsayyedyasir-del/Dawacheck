@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { importAlerts } from "../api.js";
+import { btnSecondary, card, h2 } from "./ui.js";
 
 const MAX_BYTES = 1024 * 1024;
 
@@ -32,23 +33,23 @@ export default function ImportAlerts({ onImported }) {
   }
 
   return (
-    <section className="rounded-lg border border-rule bg-sheet p-4" aria-label="Import alerts">
-      <h2 className="font-print text-xl font-bold">Import an alerts file</h2>
-      <p className="mt-1 text-sm text-ink-soft">
-        A JSON file in the same format as <code>backend/seed/alerts.json</code>. Every alert needs its dra.gov.pk
+    <section className={`${card} p-4 sm:p-5`} aria-label="Import alerts">
+      <h2 className={h2}>Import an alerts file</h2>
+      <p className="mt-1 text-sm text-muted">
+        A JSON file in the same format as <code className="font-mono">backend/seed/alerts.json</code>. Every alert needs its dra.gov.pk
         link; nothing is saved if one alert is invalid.
       </p>
       <button
         type="button"
         onClick={() => input.current?.click()}
         disabled={busy}
-        className="mt-3 rounded-md border-2 border-ink px-4 py-2 font-print font-bold disabled:opacity-60"
+        className={`${btnSecondary} mt-3`}
       >
         {busy ? "Importing…" : "Choose a JSON file"}
       </button>
       <input ref={input} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={pick} />
       {message && (
-        <p role="status" className={"mt-2 text-sm font-semibold " + (message.ok ? "text-ink" : "text-red")}>
+        <p role="status" className={"mt-2 text-sm font-semibold " + (message.ok ? "text-text" : "text-red")}>
           {message.text}
         </p>
       )}

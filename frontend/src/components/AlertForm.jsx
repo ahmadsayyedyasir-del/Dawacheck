@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { addAlert } from "../api.js";
+import { btnPrimary, card, h2, input } from "./ui.js";
 
 const EMPTY = {
   alert_no: "",
@@ -15,7 +16,7 @@ const EMPTY = {
 const REQUIRED = ["alert_no", "product_name", "classification", "reason", "batch_nos", "source_url"];
 const DRAP_URL = /^https?:\/\/(www\.)?dra\.gov\.pk\//i;
 
-const inputClass = "mt-1 w-full rounded-md border border-rule bg-white px-3 py-2";
+const inputClass = input;
 
 export default function AlertForm({ onAdded }) {
   const [form, setForm] = useState(EMPTY);
@@ -90,15 +91,15 @@ export default function AlertForm({ onAdded }) {
   );
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-4 rounded-lg border border-rule bg-sheet p-4">
-      <h2 className="font-print text-xl font-bold">Add a new DRAP alert</h2>
-      <p className="text-sm text-ink-soft">
+    <form onSubmit={handleSubmit} noValidate className={`${card} space-y-4 p-4 sm:p-5`}>
+      <h2 className={h2}>Add a new DRAP alert</h2>
+      <p className="text-sm text-muted">
         Open the alert on dra.gov.pk and copy the batch numbers exactly as printed there. Today's date is saved as
         the day you checked it.
       </p>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {field("alert_no", "Alert no")}
+        {field("alert_no", "Alert no", { className: `${inputClass} font-mono` })}
         {field("alert_date", "Alert date (optional)", { type: "date" })}
       </div>
       {field("product_name", "Product name")}
@@ -120,13 +121,13 @@ export default function AlertForm({ onAdded }) {
       </label>
 
       {field("reason", "Reason")}
-      {field("batch_nos", "Batch numbers (separate with commas)")}
+      {field("batch_nos", "Batch numbers (separate with commas)", { className: `${inputClass} font-mono` })}
       {field("source_url", "DRAP link", { type: "url", placeholder: "https://www.dra.gov.pk/safety_info/…" })}
 
       {submitError && <p className="text-sm font-semibold text-red">{submitError}</p>}
       {saved && <p role="status" className="text-sm font-semibold">{saved}</p>}
 
-      <button type="submit" disabled={saving} className="rounded-md bg-ink px-5 py-3 font-semibold text-white disabled:opacity-60">
+      <button type="submit" disabled={saving} className={btnPrimary}>
         {saving ? "Saving..." : "Add alert"}
       </button>
     </form>

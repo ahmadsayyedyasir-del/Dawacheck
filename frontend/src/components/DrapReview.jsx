@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getDiscoveries, runDrapDiscovery } from "../api.js";
 import DiscoveryCard from "./DiscoveryCard.jsx";
 import ErrorBanner from "./ErrorBanner.jsx";
+import { btnPrimary, card, h2 } from "./ui.js";
 
 // "Check DRAP now" and the review list. The backend reads dra.gov.pk (feed, Recall Alerts, All Updates, Safety
 // Alerts, alert PDFs), extracts what is printed, and saves new notices as pending. A person approves each one;
@@ -61,19 +62,18 @@ export default function DrapReview({ onApproved }) {
   const s = last?.summary;
 
   return (
-    <section className="rounded-lg border border-rule bg-sheet p-4" aria-label="DRAP alert review">
-      <h2 className="font-print text-xl font-bold">New DRAP alerts to review</h2>
-      <p className="mt-1 max-w-prose text-sm text-ink-soft">
+    <section className={`${card} p-4 sm:p-5`} aria-label="DRAP alert review">
+      <h2 className={h2}>New DRAP alerts to review</h2>
+      <p className="mt-1 max-w-prose text-sm text-muted">
         Reads DRAP's official pages and alert PDFs and lists alerts that are new or have changed. Batch numbers are
         read automatically but are <strong>not used</strong> until you compare them with DRAP and approve them.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={check} disabled={run.busy}
-          className="rounded-md border-2 border-ink px-4 py-2 font-print font-bold disabled:opacity-60">
+        <button type="button" onClick={check} disabled={run.busy} className={btnPrimary}>
           {run.busy ? "Checking dra.gov.pk… (DRAP's site is slow: the first check takes 2–4 minutes)" : "Check DRAP now"}
         </button>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={older} onChange={(e) => setOlder(e.target.checked)} />
+          <input type="checkbox" className="size-4 accent-primary" checked={older} onChange={(e) => setOlder(e.target.checked)} />
           Also read older alerts (2 more pages)
         </label>
       </div>
@@ -93,7 +93,7 @@ export default function DrapReview({ onApproved }) {
           </p>
         )}
         {last?.errors?.length > 0 && (
-          <details className="mt-1 text-xs text-ink-soft">
+          <details className="mt-1 text-sm text-muted">
             <summary>{last.errors.length} problem(s) reaching DRAP</summary>
             <ul className="list-disc pl-5">
               {last.errors.map((e, i) => (
@@ -106,20 +106,20 @@ export default function DrapReview({ onApproved }) {
         )}
       </div>
 
-      <div role="tablist" className="mt-4 flex flex-wrap gap-1 border-b border-rule">
+      <div role="tablist" className="mt-5 flex flex-wrap gap-x-4 border-b border-border">
         {TABS.map(([key, label, statuses]) => (
           <button key={key} role="tab" type="button" aria-selected={tab === key} onClick={() => setTab(key)}
-            className={"rounded-t-md px-3 py-1.5 text-sm font-semibold " +
-              (tab === key ? "bg-ink text-sheet" : "text-ink-soft hover:bg-foil")}>
+            className={"-mb-px border-b-2 px-1 py-2 text-sm font-semibold " +
+              (tab === key ? "border-primary text-primary" : "border-transparent text-muted hover:text-text")}>
             {label} ({count(statuses)})
           </button>
         ))}
       </div>
 
-      <div className="mt-3 space-y-4">
-        {!data && !error && <p className="text-sm text-ink-soft">Loading…</p>}
+      <div className="mt-4 space-y-4">
+        {!data && !error && <p className="text-sm text-muted">Loading…</p>}
         {data && data.discoveries.length === 0 && (
-          <p className="text-sm text-ink-soft">
+          <p className="text-sm text-muted">
             {tab === "open" ? "Nothing waiting for review. Press \"Check DRAP now\" to look for new alerts." : "None."}
           </p>
         )}

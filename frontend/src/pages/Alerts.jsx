@@ -4,6 +4,7 @@ import ErrorBanner from "../components/ErrorBanner.jsx";
 import AlertForm from "../components/AlertForm.jsx";
 import DrapReview from "../components/DrapReview.jsx";
 import ImportAlerts from "../components/ImportAlerts.jsx";
+import { card, h1, h2, link } from "../components/ui.js";
 
 const SOURCE = { seed: "built in", import: "imported", manual: "added here", drap_review: "found on DRAP, approved here" };
 
@@ -37,77 +38,83 @@ export default function Alerts() {
 
   return (
     <div>
-      <h1 className="font-print text-3xl font-bold">DRAP alerts we check against</h1>
-      <p className="mt-2 max-w-prose text-ink-soft">
+      <h1 className={h1}>DRAP alerts we check against</h1>
+      <p className="mt-3 max-w-[70ch] text-lg text-muted">
         Batch numbers from Drug Regulatory Authority of Pakistan alerts, each checked by a person against its DRAP page.
         New alerts are found on dra.gov.pk automatically but are only used after someone approves them. A batch that
         is not in this list shows "No DRAP alert found", which does not mean the medicine is safe.
       </p>
       {data && (
-        <p className="mt-2 text-sm font-semibold">
+        <p className="mt-3 text-sm font-semibold">
           {data.count} {data.count === 1 ? "alert" : "alerts"} saved
           {data.last_verified ? ` · last checked against DRAP on ${data.last_verified}` : ""}
         </p>
       )}
 
-      <div className="mt-6 space-y-6">
-        <DrapReview onApproved={loadAlerts} />
-        <AlertForm onAdded={loadAlerts} />
-        <ImportAlerts onImported={loadAlerts} />
-      </div>
+      {/* Desktop: review and saved alerts on the left, the manual forms beside them. One column on phones. */}
+      <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] xl:items-start">
+        <div className="min-w-0 space-y-6">
+          <DrapReview onApproved={loadAlerts} />
 
-      <div className="mt-8">
-        <h2 className="mb-3 font-print text-2xl font-bold">Saved alerts</h2>
-        <ErrorBanner error={error} onDismiss={() => setError(null)} />
+          <div className="pt-4">
+            <h2 className={`${h2} mb-3`}>Saved alerts</h2>
+            <ErrorBanner error={error} onDismiss={() => setError(null)} />
 
-        {!alerts && !error && <p className="text-ink-soft">Loading alerts…</p>}
-        {alerts && alerts.length === 0 && <p className="text-ink-soft">No alerts are saved yet.</p>}
+            {!alerts && !error && <p className="text-muted">Loading alerts…</p>}
+            {alerts && alerts.length === 0 && <p className="text-muted">No alerts are saved yet.</p>}
 
-        {alerts && alerts.length > 0 && (
-          <ul className="divide-y divide-rule rounded-lg border border-rule bg-sheet">
-            {[...alerts].reverse().map((a) => (
-              <li key={a.id} className="px-4 py-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="font-print text-xl font-bold">{a.product_name}</h3>
-                  <span className="text-sm text-ink-soft">
-                    Alert {a.alert_no}
-                    {a.alert_date ? `, ${a.alert_date}` : ""}
-                  </span>
-                </div>
+            {alerts && alerts.length > 0 && (
+              <ul className="space-y-3">
+                {[...alerts].reverse().map((a) => (
+                  <li key={a.id} className={`${card} px-4 py-4 sm:px-5`}>
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="text-lg font-semibold">{a.product_name}</h3>
+                      <span className="text-sm text-muted">
+                        Alert <span className="font-mono">{a.alert_no}</span>
+                        {a.alert_date ? `, ${a.alert_date}` : ""}
+                      </span>
+                    </div>
 
-                <p className="mt-1 text-sm">
-                  <span className="font-semibold capitalize text-red">{a.classification}</span>
-                  {a.generic_name ? ` (${a.generic_name})` : ""}. {a.reason}
-                </p>
-                {a.manufacturer && <p className="mt-1 text-sm text-ink-soft">{a.manufacturer}</p>}
+                    <p className="mt-1 text-sm">
+                      <span className="font-semibold capitalize text-red">{a.classification}</span>
+                      {a.generic_name ? ` (${a.generic_name})` : ""}. {a.reason}
+                    </p>
+                    {a.manufacturer && <p className="mt-1 text-sm text-muted">{a.manufacturer}</p>}
 
-                <p className="mt-2 text-sm">
-                  Batches:{" "}
-                  {a.batch_nos.map((b) => (
-                    <span key={b} className="foil mr-1.5 inline-block rounded-sm px-2 py-0.5 font-semibold">
-                      {b}
-                    </span>
-                  ))}
-                </p>
+                    <p className="mt-3 flex flex-wrap items-center gap-1.5 text-sm">
+                      <span className="text-muted">Batches:</span>
+                      {a.batch_nos.map((b) => (
+                        <span key={b} className="rounded-md border border-border bg-bg px-2 py-0.5 font-mono font-semibold">
+                          {b}
+                        </span>
+                      ))}
+                    </p>
 
-                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                  <a href={a.source_url} target="_blank" rel="noreferrer" className="font-semibold underline">
-                    Open the DRAP page
-                  </a>
-                  <span className="text-ink-soft">
-                    {SOURCE[a.source] || a.source}
-                    {a.verified_on ? ` · checked ${a.verified_on}` : " · not checked yet"}
-                  </span>
-                  {a.source !== "seed" && (
-                    <button type="button" onClick={() => remove(a)} className="text-red underline">
-                      Delete
-                    </button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                      <a href={a.source_url} target="_blank" rel="noreferrer" className={link}>
+                        Open the DRAP page
+                      </a>
+                      <span className="text-muted">
+                        {SOURCE[a.source] || a.source}
+                        {a.verified_on ? ` · checked ${a.verified_on}` : " · not checked yet"}
+                      </span>
+                      {a.source !== "seed" && (
+                        <button type="button" onClick={() => remove(a)} className="font-medium text-red underline">
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        <div className="min-w-0 space-y-6 xl:sticky xl:top-8">
+          <AlertForm onAdded={loadAlerts} />
+          <ImportAlerts onImported={loadAlerts} />
+        </div>
       </div>
     </div>
   );
