@@ -10,14 +10,14 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import db as dbmod
 from app.config import SEED_ALERTS
-from app.routers import alerts, checks, health
+from app.routers import alerts, checks, drap, health
 from app.services import alerts_store
 from app.services.gemini_client import GeminiError
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 log = logging.getLogger("dawacheck")
-_CODES = {400: "bad_file", 404: "not_found", 409: "duplicate", 422: "validation"}
+_CODES = {400: "bad_file", 404: "not_found", 409: "duplicate", 422: "validation", 429: "too_soon"}
 
 
 def init_db() -> None:
@@ -31,7 +31,8 @@ def init_db() -> None:
     with dbmod.SessionLocal() as db:
         counts = alerts_store.sync(db, items, "seed")
         db.commit()
-    log.info("seed alerts: %(added)d added, %(updated)d updated, %(unchanged)d unchanged", counts)
+    log.info("seed alerts: %(added)d added, %(updated)d updated, %(unchanged)d unchanged, "
+             "%(kept)d kept as edited in the app", counts)
 
 
 @asynccontextmanager
@@ -69,5 +70,5 @@ async def gemini_error(_req: Request, exc: GeminiError):
     return JSONResponse(status_code=exc.http_status, content={"error": exc.code, "detail": exc.detail})
 
 
-for r in (health.router, checks.router, alerts.router):
+for r in (health.router, checks.router, alerts.router, drap.router):
     app.include_router(r, prefix="/api")

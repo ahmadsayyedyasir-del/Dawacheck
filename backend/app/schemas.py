@@ -3,7 +3,7 @@ from datetime import date
 from typing import Literal
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.services.matcher import batch_norm
 
@@ -64,6 +64,8 @@ class AlertRef(BaseModel):
     product_name: str
     reason: str
     alert_date: date | None = None
+    verified_on: date | None = None   # when a person last checked this alert's batches against DRAP
+    source: str | None = None         # seed | import | manual | drap_review
 
 
 class PackOut(BaseModel):
@@ -249,6 +251,7 @@ class AlertOut(BaseModel):
     verified_on: date | None
     source: str
     batch_nos: list[str]
+    discovery_id: int | None = None
 
 
 class AlertsResponse(BaseModel):
@@ -284,3 +287,156 @@ class DrapUpdatesOut(BaseModel):
     notices: list[DrapNotice]
     missing_count: int
     note: str
+
+
+# ---------- DRAP discovery and human review ----------
+
+ReviewStatus = Literal["pending", "approved", "rejected", "deferred", "already_saved", "not_applicable"]
+
+
+def _batch_ok(b: str) -> str:
+    b = b.strip()
+    if not b:
+        raise ValueError("empty batch number")
+    if "�" in b or not b.isascii():
+        raise ValueError(f"batch number {b!r} has a character that cannot be read; type it from the DRAP PDF")
+    if batch_norm(b) is None:
+        raise ValueError(f"batch number {b!r} has no letters or digits")
+    return b
+
+
+class SavedMatch(BaseModel):
+    """The trusted alert already saved for this product of the same DRAP notice, if any."""
+    alert_id: int
+    product_name: str
+    batch_nos: list[str]
+    source: str
+    verified_on: date | None
+    same_batches: bool
+
+
+class DiscoveryProduct(BaseModel):
+    product_name: str = ""
+    generic_name: str | None = None
+    manufacturer: str | None = None
+    classification: Classification = "recall"
+    reason: str = ""
+    batch_nos: list[str] = []
+    unreadable_batches: list[str] = []
+    issues: list[str] = []
+    include: bool = True
+    saved: SavedMatch | None = None
+
+
+class PdfCheckOut(BaseModel):
+    status: str
+    batch_nos: list[str] = []
+    unreadable: list[str] = []
+    drap_ref: str | None = None
+    detail: str = ""
+
+
+class DrapEventOut(BaseModel):
+    id: int
+    at: str
+    discovery_id: int | None
+    alert_id: int | None
+    event: str
+    detail: dict | None
+
+
+class DiscoveryOut(BaseModel):
+    id: int
+    source_url: str
+    alert_no: str | None
+    title: str
+    kind: str
+    published_on: date | None
+    action_date: date | None
+    drap_ref: str | None
+    classification: str | None
+    pdf_url: str | None
+    found_via: list[str]
+    discovered_at: str
+    last_seen_at: str
+    extraction_status: str
+    issues: list[str]
+    problem: str | None
+    products: list[DiscoveryProduct]            # the reviewer's draft if saved, else what was extracted
+    extracted_products: list[DiscoveryProduct]  # exactly what was read from DRAP
+    has_draft: bool
+    pdf_check: PdfCheckOut | None
+    review_status: str
+    reviewed_at: str | None
+    review_note: str | None
+    changed_after_review: bool
+    approved_alert_ids: list[int]
+    events: list[DrapEventOut] | None = None
+
+
+class DrapRunOut(BaseModel):
+    id: int
+    started_at: str
+    finished_at: str | None
+    status: str
+    requests_made: int
+    summary: dict | None
+    errors: list | None
+
+
+class DiscoveriesOut(BaseModel):
+    discoveries: list[DiscoveryOut]
+    counts: dict[str, int]       # by review_status
+    last_run: DrapRunOut | None
+
+
+class ReviewProductIn(BaseModel):
+    """One product as the reviewer approves it. Excluded products (include=false) are not checked."""
+    product_name: str = ""
+    generic_name: str | None = None
+    manufacturer: str | None = None
+    classification: Classification = "recall"
+    reason: str = ""
+    batch_nos: list[str] = []
+    include: bool = True
+
+    @field_validator("product_name", "reason", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    @model_validator(mode="after")
+    def _included_is_complete(self):
+        if self.include:
+            if not self.product_name:
+                raise ValueError("product_name is required for an included product")
+            if not self.batch_nos:
+                raise ValueError(f"{self.product_name}: at least one batch number is required")
+            self.batch_nos = [_batch_ok(b) for b in self.batch_nos]
+        return self
+
+
+class DraftIn(BaseModel):
+    products: list[DiscoveryProduct] = Field(min_length=1)
+    note: str | None = None
+
+
+class ApproveIn(BaseModel):
+    products: list[ReviewProductIn] = Field(min_length=1)
+    source_checked: bool = False   # "I compared every batch with the DRAP page/PDF"
+    note: str | None = None
+    alert_no: str | None = None
+    alert_date: date | None = None
+
+
+class RejectIn(BaseModel):
+    reason: str = Field(min_length=3)
+
+
+class DeferIn(BaseModel):
+    note: str | None = None
+
+
+class DiscoverOut(BaseModel):
+    run: DrapRunOut
+    counts: dict[str, int]

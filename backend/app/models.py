@@ -26,6 +26,9 @@ class Alert(Base):
     # "seed" (backend/seed/alerts.json), "import" (scripts/import_alerts.py or POST /alerts/import) or "manual" (form).
     verified_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     source: Mapped[str | None] = mapped_column(String, nullable=True, default="manual")
+    # Set when the alert was approved from a discovered DRAP notice ("drap_review"): the record it came from.
+    discovery_id: Mapped[int | None] = mapped_column(ForeignKey("drap_discoveries.id", ondelete="SET NULL"),
+                                                     nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, default=utcnow, onupdate=utcnow)
     batches: Mapped[list["AlertBatch"]] = relationship(
@@ -98,3 +101,61 @@ class RxLineRow(Base):
     confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
     edited: Mapped[bool] = mapped_column(Boolean, default=False)
     raw_json: Mapped[dict] = mapped_column(JSON)
+
+
+# ---------- DRAP discovery (found automatically, trusted only after a person approves) ----------
+
+class DrapDiscovery(Base):
+    """One notice found on dra.gov.pk. Its extracted batches are NOT used for matching: only approval copies
+    them into `alerts`. One row per DRAP page (source_url is unique), so running discovery again never duplicates."""
+    __tablename__ = "drap_discoveries"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source_url: Mapped[str] = mapped_column(String, unique=True, index=True)
+    alert_no: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    title: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(String)                  # recall | rapid_alert | safety | other
+    published_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    action_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    drap_ref: Mapped[str | None] = mapped_column(String, nullable=True)
+    classification: Mapped[str | None] = mapped_column(String, nullable=True)
+    pdf_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    found_via: Mapped[list] = mapped_column(JSON, default=list)  # ["rss", "recall_page", "all_updates", ...]
+    discovered_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    content_hash: Mapped[str | None] = mapped_column(String, nullable=True)
+    # complete | needs_review | no_batches | not_extracted
+    extraction_status: Mapped[str] = mapped_column(String, default="not_extracted")
+    extracted: Mapped[dict | None] = mapped_column(JSON, nullable=True)   # {"products": [...], "issues": [...]}
+    pdf_check: Mapped[dict | None] = mapped_column(JSON, nullable=True)   # {"status", "batch_nos", "unreadable"}
+    draft: Mapped[dict | None] = mapped_column(JSON, nullable=True)       # the reviewer's saved edits
+    # pending | approved | rejected | deferred | already_saved | not_applicable
+    review_status: Mapped[str] = mapped_column(String, default="pending", index=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    approved_payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    changed_after_review: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
+    events: Mapped[list["DrapEvent"]] = relationship(order_by="DrapEvent.id", cascade="all, delete-orphan")
+
+
+class DrapEvent(Base):
+    """History: discovery, changes on DRAP, edits, approvals, rejections, imports and seed updates."""
+    __tablename__ = "drap_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    discovery_id: Mapped[int | None] = mapped_column(ForeignKey("drap_discoveries.id", ondelete="CASCADE"),
+                                                     nullable=True, index=True)
+    alert_id: Mapped[int | None] = mapped_column(Integer, nullable=True)   # no FK: history outlives a deleted alert
+    event: Mapped[str] = mapped_column(String)
+    detail: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
+class DrapRun(Base):
+    """One press of "Check DRAP now" (or one CLI run): what was fetched and what was found."""
+    __tablename__ = "drap_runs"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    status: Mapped[str] = mapped_column(String, default="running")   # running | ok | partial | failed
+    requests_made: Mapped[int] = mapped_column(Integer, default=0)
+    summary: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    errors: Mapped[list | None] = mapped_column(JSON, nullable=True)

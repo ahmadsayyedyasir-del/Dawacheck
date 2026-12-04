@@ -1,10 +1,9 @@
-"""DRAP alert records in SQLite: one upsert used by the startup seed sync, the import file/endpoint and the form.
+"""The trusted DRAP alert records in SQLite (the only table batch matching reads).
 
-Why not scrape batch numbers automatically? DRAP has no official API. Its RSS feed lists new notices but has no
-batch numbers, and the batch tables on the alert pages are hand-made HTML (cells run together, columns swap, and
-some characters are corrupted). A wrong batch number is worse than a late one, so a person copies the batches from
-the DRAP page into an alert record (with source_url and verified_on), and this module stores it. See drap_feed.py
-for the automatic part: finding DRAP notices that are not saved yet.
+Written by: the startup seed sync, the import file/endpoint, the form, and approval of a discovered DRAP notice
+(drap_discovery.approve). Discovery itself never writes here: DRAP's batch tables are hand-made HTML (columns swap,
+cells run together, characters break), so extracted batches wait in drap_discoveries until a person approves them.
+Every write is recorded in drap_events (history).
 """
 import json
 from datetime import date
@@ -13,9 +12,13 @@ from pathlib import Path
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Alert, AlertBatch
+from app.models import Alert, AlertBatch, DrapEvent
 from app.schemas import AlertIn, AlertOut, AlertsResponse
 from app.services.matcher import batch_norm
+
+# Sources a person entered or approved. The seed sync never overwrites these, so a correction made in the app
+# survives a restart (it used to be reverted to the seed file's version).
+PERSON_SOURCES = {"manual", "import", "drap_review"}
 
 FIELDS = ("alert_no", "alert_date", "product_name", "generic_name", "manufacturer", "classification", "reason",
           "source_url", "verified_on")
@@ -47,24 +50,32 @@ def add(db: Session, data: AlertIn, source: str) -> Alert:
     return alert
 
 
-def upsert(db: Session, data: AlertIn, source: str) -> tuple[Alert, str]:
-    """Insert or update by (alert_no, product). Returns (alert, "added" | "updated" | "unchanged").
-    Never deletes other alerts, so alerts added through the form survive a re-seed."""
-    alert = find(db, data)
-    if alert is None:
-        return add(db, data, source), "added"
+def apply(alert: Alert, data: AlertIn, source: str) -> str:
+    """Update an existing alert from data. Returns "updated" or "unchanged"."""
     new = data.model_dump(exclude={"batch_nos"})
     same_fields = all(getattr(alert, f) == new[f] for f in FIELDS)
     same_batches = [b.batch_no for b in alert.batches] == data.batch_nos and all(
         b.batch_norm == batch_norm(b.batch_no) for b in alert.batches)  # batch_norm rules may have changed
     if same_fields and same_batches:
-        return alert, "unchanged"
+        return "unchanged"
     for f in FIELDS:
         setattr(alert, f, new[f])
     alert.source = source
     if not same_batches:
         _set_batches(alert, data.batch_nos)
-    return alert, "updated"
+    return "updated"
+
+
+def upsert(db: Session, data: AlertIn, source: str) -> tuple[Alert, str]:
+    """Insert or update by (alert_no, product). Returns (alert, "added" | "updated" | "unchanged" | "kept").
+    Never deletes other alerts, so alerts added through the form survive a re-seed. The seed sync ("seed")
+    leaves alerts a person entered or approved alone ("kept")."""
+    alert = find(db, data)
+    if alert is None:
+        return add(db, data, source), "added"
+    if source == "seed" and alert.source in PERSON_SOURCES:
+        return alert, "kept"
+    return alert, apply(alert, data, source)
 
 
 def load_file(path: Path) -> list[AlertIn]:
@@ -92,10 +103,24 @@ def pending_review(path: Path) -> dict[str, str]:
 
 
 def sync(db: Session, items: list[AlertIn], source: str) -> dict[str, int]:
-    counts = {"added": 0, "updated": 0, "unchanged": 0}
+    counts = {"added": 0, "updated": 0, "unchanged": 0, "kept": 0}
     for item in items:
-        counts[upsert(db, item, source)[1]] += 1
+        alert, how = upsert(db, item, source)
+        counts[how] += 1
+        if how in ("added", "updated"):
+            log_event(db, f"{source}_{how}", alert)
     return counts
+
+
+def log_event(db: Session, event: str, alert: Alert | None = None, discovery_id: int | None = None,
+              detail: dict | None = None) -> None:
+    """One line of history (drap_events). For an alert, its number, product and batches are recorded too."""
+    if alert is not None:
+        db.flush()
+        detail = {"alert_no": alert.alert_no, "product_name": alert.product_name,
+                  "batch_nos": [b.batch_no for b in alert.batches], **(detail or {})}
+    db.add(DrapEvent(event=event, discovery_id=discovery_id, alert_id=alert.id if alert is not None else None,
+                     detail=detail))
 
 
 def out(a: Alert) -> AlertOut:
@@ -103,7 +128,7 @@ def out(a: Alert) -> AlertOut:
         id=a.id, alert_no=a.alert_no, alert_date=a.alert_date, product_name=a.product_name,
         generic_name=a.generic_name, manufacturer=a.manufacturer, classification=a.classification,
         reason=a.reason, source_url=a.source_url, verified_on=a.verified_on, source=a.source or "manual",
-        batch_nos=[b.batch_no for b in a.batches],
+        batch_nos=[b.batch_no for b in a.batches], discovery_id=a.discovery_id,
     )
 
 

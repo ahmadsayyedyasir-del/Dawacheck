@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     DEMO_CACHE: bool = False
     GEMINI_TIMEOUT_S: int = 25  # per call
     GEMINI_TOTAL_S: int = 90  # whole request: retries, backoff, fallback and JSON retry
+    # DRAP discovery politeness ("Check DRAP now"): pause between requests, cap per run, gap between runs.
+    DRAP_REQUEST_DELAY_S: float = 1.5
+    DRAP_MAX_REQUESTS: int = 30
+    DRAP_MIN_INTERVAL_S: int = 60
 
 
 @lru_cache

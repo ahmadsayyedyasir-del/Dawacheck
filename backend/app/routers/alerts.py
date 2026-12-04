@@ -33,6 +33,7 @@ def create_alert(body: AlertIn, db: Session = Depends(get_db)):
     if alerts_store.find(db, body) is not None:
         raise _err(409, "duplicate", f"Alert {body.alert_no} for {body.product_name} is already saved.")
     alert = alerts_store.add(db, body, "manual")
+    alerts_store.log_event(db, "manual_added", alert)
     db.commit()
     db.refresh(alert)
     return alerts_store.out(alert)
@@ -42,6 +43,9 @@ def create_alert(body: AlertIn, db: Session = Depends(get_db)):
 def import_alerts(body: AlertsImport, db: Session = Depends(get_db)):
     """Add or update many alerts at once (same format as seed/alerts.json). All or nothing."""
     results = [alerts_store.upsert(db, item, "import") for item in body.alerts]
+    for alert, how in results:
+        if how in ("added", "updated"):
+            alerts_store.log_event(db, f"import_{how}", alert)
     db.commit()
     counts = {k: sum(1 for _, s in results if s == k) for k in ("added", "updated", "unchanged")}
     return ImportReport(**counts, alerts=[alerts_store.out(a) for a, _ in results])
@@ -49,7 +53,8 @@ def import_alerts(body: AlertsImport, db: Session = Depends(get_db)):
 
 @router.delete("/alerts/{alert_id}")
 def delete_alert(alert_id: int, db: Session = Depends(get_db)):
-    """Remove an alert entered by mistake. Seed alerts come back on restart, so they are edited in the seed file."""
+    """Remove an alert entered by mistake. Seed alerts come back on restart, so they are edited in the seed file.
+    An alert approved from a DRAP notice can be deleted too; the notice keeps its history."""
     alert = db.get(Alert, alert_id)
     if alert is None:
         raise _err(404, "not_found", f"Alert {alert_id} does not exist.")
@@ -57,6 +62,7 @@ def delete_alert(alert_id: int, db: Session = Depends(get_db)):
         raise _err(422, "validation", "This alert comes from backend/seed/alerts.json. Edit that file instead.")
     # Old checks keep their status, but no longer point at the deleted record.
     db.execute(update(Pack).where(Pack.alert_id == alert_id).values(alert_id=None))
+    alerts_store.log_event(db, "deleted", alert)
     db.delete(alert)
     db.commit()
     return {"deleted": alert_id}
