@@ -383,7 +383,7 @@ Engine settings:
 | edited                                                    | Boolean                 | true if the user changed any editable field                    |
 | raw_json                                                  | JSON                    | the validated RxLine as Gemini returned it                     |
 
-**Seed:** if the `alerts` table is empty on startup, load `seed/alerts.json`. Each alert becomes one `alerts` row, and each entry in `batch_nos` becomes an `alert_batches` row with `batch_norm`. The seed holds 8 alerts (59, 53, 62–66), each copied from its dra.gov.pk page (B2).
+**Seed:** on **every** startup, `seed/alerts.json` is synced into `alerts`: each entry is added, or updated in place, keyed by (alert_no, product_name), and alerts added in the app are never removed (section 14). Each entry in `batch_nos` becomes an `alert_batches` row with `batch_norm`. The seed holds 15 products from alerts 53, 59, 62–67, 69 and 70, each copied from its dra.gov.pk page with `verified_on`. Alert 68 is listed in `_pending_review`.
 
 ---
 
@@ -907,3 +907,47 @@ Revnix gave **written permission** to build before the event (Plan A). Update th
 | Test photos                                                                            |                       | Teammate-written prescriptions with fake names; no real patient data |
 
 AI tools used: **Claude Code** for planning and code, and **Gemini** at runtime. Model IDs: `gemini-3.6-flash` (extraction), `gemini-3.5-flash` (fallback), `gemini-3.8-flash-tts` (speech, P5).
+
+
+---
+
+## 14. Extensions (4 Dec): explanations, formats, DRAP update workflow
+
+These additions keep every rule above. Gemini still only reads, and Python still decides.
+
+**New columns** (added to an existing database on startup by `db.add_missing_columns`, a forward-only "add nullable column" step; there is still no Alembic):
+
+| Table  | Column        | Type          | Notes |
+| ------ | ------------- | ------------- | ----- |
+| alerts | verified_on   | Date, null    | the day a person checked the record against `source_url` |
+| alerts | source        | String, null  | `seed` \| `import` \| `manual` |
+| alerts | updated_at    | DateTime, null | |
+| packs  | alert_note    | Text, null    | Python's plain-English reason for `alert_status` |
+| packs  | expiry_note   | Text, null    | Python's plain-English reason for `expiry_status` |
+
+**Explanations:** `matcher.check_batch`, `expiry.check_expiry` and `compare` return a reason next to each status, built only from the values compared. These are `reason` on compare results and extra packs, and `alert_note` / `expiry_note` on packs. `AlertRef` also carries `product_name`, `reason` and `alert_date`.
+
+**Batch labels (8.1):** the label in front of a batch is removed with one pattern: `BATCH [NO|NUMBER|#]`, `LOT [NO|NUMBER|#]`, `B.NO`, `B. NO`, `B/N`, `B NO`. A bare leading `B` is kept (alert 62 lists `BCL32`).
+
+**Expiry (8.3):** also accepts `MM/YY` (team decision), full month names, `DD MON YYYY`, `YYYY-MM-DD`, `DD.MM.YYYY` and the prefixes `Use by` / `Exp. Date`. Years outside 2000–2099 are rejected. `27/03` (could be YY/MM) is rejected, not guessed. If the manufacturing date parses and the expiry is not after it, the result is `UNKNOWN` (probably misread).
+
+**Strength (8.4):** both sides as liquid concentrations (`2.5mg/5ml`) are compared numerically in mg/ml. A concentration on one side only is `UNCLEAR`. **Names (8.5):** the salt words `hcl`, `2hcl`, `hydrochloride` and `dihydrochloride` are dropped.
+
+**Schedule (8.9):**
+- Code aliases `QD→OD`, `BID→BD`, `TID→TDS`, `QDS→QID`, `QHS→HS`.
+- A 4-slot `a+b+c+d` adds `شام` / Evening.
+- Durations also accept `x 5d`, `for 2 weeks`, `wk`, `mo`, and `N/7`, `N/52`, `N/12`.
+- `notes` (instructions) is user-editable (PUT). It maps through a fixed table: after meals → `کھانے کے بعد`, before meals → `کھانے سے پہلے`, with meals → `کھانے کے ساتھ`, empty stomach → `خالی پیٹ`. Urdu written by the doctor is kept as written. Any text not fully covered is shown in English as "Note as written: …", never translated or dropped.
+- Proofread the new Urdu words (`شام` and the four instruction phrases).
+
+**DRAP alerts:**
+- `AlertIn.source_url` must be on dra.gov.pk.
+- Duplicates of (alert_no, product) return 409 `duplicate`.
+- New endpoints:
+  - `POST /alerts/import` (upsert, all or nothing)
+  - `DELETE /alerts/{id}` (not for seed alerts: 422)
+  - `GET /alerts/drap-updates`. It reads DRAP's official recall RSS feed, lists notices whose alert number is not saved, and writes nothing. Offline it returns 502 `drap_unreachable`.
+- CLI: `scripts/import_alerts.py FILE [--dry-run]`.
+- Batch numbers are never scraped: the feed has none, and the HTML tables are unreliable.
+
+**TTS fixes (found in the live test):** the `genai.Client` is kept referenced for the whole call (a temporary client was garbage-collected and closed). TTS calls use `api_version="v1beta"`, because `speech_config` is not in v1.
