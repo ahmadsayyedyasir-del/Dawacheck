@@ -49,7 +49,9 @@ def test_new_alerts_67_69_70_are_seeded(client):
     batches = {b: a["alert_no"] for a in alerts for b in a["batch_nos"]}
     assert batches["JB3A"] == "70" and batches["G02RBQ"] == "70"
     assert batches["155964"] == "69" and batches["26E050"] == "69" and batches["042"] == "69"
-    assert all(batches[b] == "67" for b in ["8177", "8182", "8183", "8184", "8179", "8178", "26G04125M032"])
+    # Ferris: DRAP prints "26G041<br>25M032" (two batches); an earlier seed glued them into one
+    assert all(batches[b] == "67" for b in ["8177", "8182", "8183", "8184", "8179", "8178", "26G041", "25M032"])
+    assert "26G04125M032" not in batches
     assert "68" not in {a["alert_no"] for a in alerts}  # corrupted batch on DRAP's page: pending, never guessed
 
 
