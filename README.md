@@ -17,7 +17,7 @@ Built for **Haripur Builders Hack Day** (Revnix, powered by MLH), 5 December 202
 2. Upload the prescription. Gemini reads each line, and you confirm or correct it ("Looks right").
 3. Python compares prescription and packs (match, strength differs, missing, extra), checks every batch against the DRAP alerts and checks every expiry date.
 4. Results: one card per medicine, an overall RED / AMBER / GREY banner, and the schedule in Urdu with English under it. Every card says **why** (written by Python from the values it compared: name similarity, both strengths, the matched DRAP batch, days to expiry). **Play in Urdu** speaks the schedule (Gemini TTS). If audio isn't available, the text stays on screen.
-5. DRAP alerts page: the saved alerts with their DRAP links and the date each was checked, a **Check DRAP now** button that lists new DRAP notices not saved yet, a form to add an alert and a JSON import.
+5. DRAP alerts page: **Check DRAP now** finds new alerts on dra.gov.pk, reads their products and batch numbers from the page and the PDF, and lists them for a person to **approve, edit, reject or keep pending**. Below it: the saved (trusted) alerts with their DRAP links and the date each was checked, a form to add an alert, and a JSON import.
 
 ## Stack
 
@@ -75,25 +75,29 @@ You get a WAV file. If TTS isn't available, the request fails with **501** and t
 | `DEMO_CACHE`            | `0`                             | `1` = replay saved Gemini answers (from `backend\data\cache\`) instead of calling Gemini |
 | `GEMINI_TIMEOUT_S`      | `25`                            | Per-call timeout, in seconds                                                    |
 | `GEMINI_TOTAL_S`        | `90`                            | Time limit for a whole request, with retries and fallback                        |
+| `DRAP_REQUEST_DELAY_S`  | `1.5`                           | Pause between two requests to dra.gov.pk during **Check DRAP now**              |
+| `DRAP_MAX_REQUESTS`     | `30`                            | Most requests to dra.gov.pk in one run                                          |
+| `DRAP_MIN_INTERVAL_S`   | `60`                            | A new run is refused (429) this soon after the last one                         |
 
 Every successful Gemini answer is saved in `backend\data\cache\`. If Gemini fails (quota, busy, no internet), a saved answer for the same photo or text is used instead and the screen shows a **cached** badge.
 
 ## Updating DRAP alerts
 
-**What DRAP offers (checked 4 Dec 2026):** no documented API. dra.gov.pk publishes an official RSS feed of product recalls (`/category/safety_info/product_recalls/feed/`); its robots.txt only disallows `/wp-admin/`, and we found no terms of use. The feed has titles, links and dates but **no batch numbers**. The batch tables are on each alert page, typed by hand: cells run together (alert 67), columns swap (alert 69), and one batch has a corrupted character (alert 68). A wrong batch number would give a false "no alert found", so batch numbers are **never scraped automatically**.
+**What DRAP offers (checked 4 Dec 2026):** no documented API. dra.gov.pk is a WordPress site; robots.txt only disallows `/wp-admin/` and we found no terms of use. It publishes: an RSS feed of product recalls (titles, links, dates; **no batch numbers**), the **Recall Alerts** page (the 10 newest alerts with their full tables, 10 more per page), the **All Updates** page (every post: alerts, safety alerts, tenders, news), the **Safety Alerts** page (safety communications, never batch numbers) and a **PDF** for each alert.
 
-**The workflow (semi-automatic):**
+The batch tables are typed by hand and are not always right. On the live site we found: the Batch and Manufacturer columns swap from row to row (alerts 54, 69, 71); alert 71's web page shows a table copied from alert 69 while its PDF has the real product (Kanadex-N Cream, batch `L8-33`); alert 68's batch has a broken character in the page *and* the PDF; alert 61 prints no batch; alert 57's reference number says 56; two batches share one cell (alert 67). So reading is automatic, **trusting is not**.
 
-1. **Find new notices (automatic):** Alerts page → **Check DRAP now** (or `GET /api/alerts/drap-updates`). The backend reads the RSS feed once and lists notices whose alert number is not saved. Nothing is written.
-2. **Verify (person):** open each listed notice on dra.gov.pk and copy product, classification, reason and batch numbers *exactly as printed*.
-3. **Save (one of):**
-   - the **Add a new DRAP alert** form (today's date is saved as `verified_on`; source `manual`);
-   - a JSON file with the same format as `backend/seed/alerts.json`, via **Import an alerts file** on the Alerts page or
-     `python scripts/import_alerts.py my_alerts.json --dry-run` then without `--dry-run` (source `import`);
-   - for every teammate: add it to `backend/seed/alerts.json` with `verified_on`. The seed is synced on **every** backend start (added or updated by alert number + product; alerts added in the app are never removed).
-4. Something seen but not verifiable goes in the seed file's `_pending_review` list with the reason. **Check DRAP now** then shows that reason.
+**Discovery → extraction → human review → trusted alerts → matching:**
 
-Every alert must link to a `dra.gov.pk` page (enforced by the API), and results always show that link. Each batch is stored as printed plus a normalised form (`batch_norm`) for matching.
+1. **Discover (automatic):** Alerts page → **Check DRAP now** (or `POST /api/drap/discover`, or `python scripts/drap_discover.py`). The backend reads robots.txt, the RSS feed (`feedparser`), Recall Alerts page 1 (more with "Also read older alerts" / `?pages=3`), All Updates and Safety Alerts (`httpx` + BeautifulSoup), then the PDF of each new or changed alert (`pdfplumber`). Older alerts listed only on All Updates are read one page at a time (3 per run); the rest wait for the next run. Politeness: robots.txt obeyed, 1.5 s between requests, at most 30 per run, one run per minute, only `https://dra.gov.pk`, timeouts and size limits. A source that fails is reported and the others are still used. DRAP's site is slow: a first run takes 2–4 minutes; later runs only re-read what changed.
+2. **Extract (automatic, deterministic, no AI):** alert number, DRAP reference, action date, product, generic name, manufacturer, batch numbers, reason, classification, source URL and PDF link. The web table is cross-checked against the title and against the PDF's Batch column. Every doubt becomes an **issue** shown to the reviewer (swapped columns, product not named in the title, PDF and page disagree, unreadable or very short batch, no batch). Nothing is invented: an unreadable batch is shown but never saved.
+3. **Store as pending:** one record per DRAP page (`drap_discoveries`, unique `source_url`), so running again never duplicates. Unchanged pages are skipped; a page that changes after review goes back to **pending** with a red "changed on DRAP" flag (the already-approved batches stay in use until re-approved). A notice whose every product is already saved with exactly the same batches (e.g. from the seed) is marked **already saved**. Safety communications are listed as information only.
+4. **Review (person):** each card shows what was read, the issues, the PDF check, the saved alert it matches (and whether its batches are the same), and links to the DRAP page and PDF. The reviewer can edit every field, untick a product, **Save edits**, **Keep pending**, **Reject** (with a reason) or **Approve** — approval needs the box "I opened the DRAP page or PDF and compared every batch number" and refuses empty or unreadable batches.
+5. **Trusted:** approval copies the products into `alerts` (source `drap_review`, `verified_on` = today, link to the discovery). Only `alerts` is used for batch matching. Every step is in the history (`drap_events`, `GET /api/drap/history`).
+
+**Still available (manual):** the **Add a new DRAP alert** form (source `manual`), **Import an alerts file** / `python scripts/import_alerts.py my_alerts.json --dry-run` (source `import`), and `backend/seed/alerts.json` for every teammate (synced on **every** start, keyed by alert number + product). The seed sync never overwrites an alert a person entered, imported or approved in the app.
+
+Every alert must link to a `dra.gov.pk` page (enforced by the API), and results always show that link and the date the batches were checked. Each batch is stored as printed plus a normalised form (`batch_norm`) for matching.
 
 ## DRAP alert sources
 
@@ -113,7 +117,7 @@ The seed alerts (`backend/seed/alerts.json`) were copied from the Drug Regulator
 | 69    | Myteka 10mg, Betawis-G Cream, Promass Infusion | falsified / recall (adulterated) / substandard | [dra.gov.pk](https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/69-recall-alert-substandard-myteka-10mg-tablet-betawis-g-cream-promass-infusion-100ml/) |
 | 70    | Otrivin Nasal Spray, Euthyrox 100ug Tablets  | unregistered | [dra.gov.pk](https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/70-rapid-alert-unregistered-ortivin-nasal-spray-and-euthyrox-100ug-tablets/) |
 
-Every entry has `verified_on: 2026-12-04`. Alert 68 (Biowin, veterinary) is in `_pending_review`: the last character of its batch number is corrupted on the DRAP page, and we never guess one. Older alerts (for example 61) are not in the seed yet; **Check DRAP now** lists them.
+Every entry has `verified_on: 2026-12-04`. Alert 67's Ferris batches are `26G041` and `25M032` (an earlier seed had glued them into one; found by the PDF cross-check). Alert 68 (Biowin, veterinary) is in `_pending_review`: the last character of its batch number is corrupted on the DRAP page and in its PDF, and we never guess one. Not in the seed, and found by **Check DRAP now** for review: alert 71 (Kanadex-N, batch `L8-33` in the PDF), alert 63's second product (Alergocit 5mg, batch `26D027`), alerts 60 and 61, and older ones.
 
 All DRAP alerts: <https://www.dra.gov.pk/category/safety_info/product_recalls>
 
@@ -135,7 +139,15 @@ Base URL `http://localhost:8000/api`, interactive docs at `http://localhost:8000
 | POST   | `/alerts` | Add one alert (409 if already saved; `source_url` must be on dra.gov.pk) |
 | POST   | `/alerts/import` | Add/update many alerts (`{"alerts": [...]}`), all or nothing |
 | DELETE | `/alerts/{id}` | Delete an alert added in the app (seed alerts: edit the seed file) |
-| GET    | `/alerts/drap-updates` | DRAP RSS notices not saved yet (writes nothing; 502 `drap_unreachable` offline) |
+| GET    | `/alerts/drap-updates` | DRAP RSS notices not saved yet (writes nothing; 502 `drap_unreachable` offline). Older, kept for compatibility |
+| POST   | `/drap/discover?pages=1&pdfs=true` | Check dra.gov.pk now; new/changed notices saved as pending. 429 `too_soon`, 502 `drap_unreachable` |
+| GET    | `/drap/discoveries?status=&kind=` | Discovered notices + `counts` by review status + `last_run` |
+| GET    | `/drap/discoveries/{id}` | One notice with its history (`events`) |
+| PUT    | `/drap/discoveries/{id}/draft` | Save the reviewer's edits (stays pending) |
+| POST   | `/drap/discoveries/{id}/approve` | `{products, source_checked: true, note}` → copied into `/alerts` (source `drap_review`) |
+| POST   | `/drap/discoveries/{id}/reject` | `{reason}` |
+| POST   | `/drap/discoveries/{id}/defer` | Keep pending `{note}` (also undoes a rejection) |
+| GET    | `/drap/runs` · `/drap/history` | Past discovery runs · history of every alert change (discovery, edits, approvals, imports, form, seed) |
 
 Statuses: pack alert `ALERT_MATCH` · `POSSIBLE_MATCH` · `NO_ALERT_FOUND` · `UNREADABLE`; expiry `EXPIRED` · `EXPIRES_SOON` (≤ 90 days) · `OK` · `UNKNOWN`; line `MATCHES_READING` · `SAME_GENERIC_DIFFERENT_BRAND` · `STRENGTH_DIFFERS` · `CHECK_WITH_PHARMACIST` · `NOT_FOUND_IN_PACKS`; extra pack `NOT_ON_PRESCRIPTION`; overall `RED` · `AMBER` · `GREY`.
 
@@ -143,10 +155,17 @@ Statuses: pack alert `ALERT_MATCH` · `POSSIBLE_MATCH` · `NO_ALERT_FOUND` · `U
 
 ```powershell
 cd backend
-..\.venv\Scripts\python -m pytest -q                  # 177 tests, Gemini always mocked, no network
+..\.venv\Scripts\python -m pytest -q                  # 222 tests, Gemini mocked, DRAP from saved pages, no network
 ..\.venv\Scripts\python scripts\smoke_test.py          # full flow against REAL Gemini (uses your key and quota)
 ..\.venv\Scripts\python scripts\make_test_prescription.py   # re-make the synthetic prescription photo
 ```
+
+```powershell
+cd frontend
+npm test                                               # 8 component tests of the DRAP review dashboard (API mocked)
+```
+
+Live DRAP check (real dra.gov.pk, real browser; backend and frontend running, Playwright installed; it writes an approval, so point `DATABASE_URL` at a scratch database): `python backend\scripts\e2e_drap_review.py`. DRAP fixtures for the automated tests are real pages and PDFs saved on 4 Dec 2026 in `backend/tests/fixtures/drap/`.
 
 The smoke test reads `tests/fixtures/packs/*` and `tests/fixtures/prescriptions/rx_synthetic.jpg` (typed in a handwriting font, no patient name). It runs checks → packs → prescription → confirm → compare → speak, on a temporary database.
 
@@ -171,6 +190,7 @@ Revnix gave **written permission** to build before the event.
 | Mobile layout, extra rule tests, verified DRAP seed alerts                                                            | Before the event (3–4 Dec)   |
 | P5: Urdu text-to-speech (`/speak`, AudioButton) and this README                                                       | Before the event (4 Dec)     |
 | Explanations on every result, more expiry/duration/frequency formats, editable instructions, DRAP update workflow (RSS check, import, verified dates, alerts 67/69/70), TTS fixes | Before the event (4 Dec)     |
+| Automated DRAP discovery (feed, Recall/All Updates/Safety pages, PDFs), human review dashboard, history, seed fixes (alert 67 Ferris) | 4 Dec (TODO: before or at the event?) |
 | Test photos                                                                                                           | Teammate-written prescriptions with fake names; no real patient data |
 
 ## Privacy and safety

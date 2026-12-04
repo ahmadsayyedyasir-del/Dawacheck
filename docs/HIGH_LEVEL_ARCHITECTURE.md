@@ -141,7 +141,12 @@ The frontend and backend talk using **API endpoints**. Think of them as web addr
 | POST | `/api/checks/{id}/compare` | Runs the comparison and gets back statuses, the overall colour and the Urdu schedule |
 | POST | `/api/checks/{id}/speak` | Gets Urdu audio (WAV), or a 501 error with text if TTS fails |
 | GET | `/api/checks/{id}` | Gets everything about one check |
-| GET / POST | `/api/alerts` | Lists or adds DRAP alerts |
+| GET / POST | `/api/alerts` | Lists or adds DRAP alerts (the trusted list used for matching) |
+| POST | `/api/alerts/import` · DELETE `/api/alerts/{id}` | Imports many alerts from a file · deletes one added in the app |
+| POST | `/api/drap/discover` | "Check DRAP now": reads dra.gov.pk and saves new alerts as **pending** |
+| GET | `/api/drap/discoveries` · `/{id}` | The alerts found on DRAP, what was read, every doubt, history |
+| PUT / POST | `/api/drap/discoveries/{id}/draft` · `/approve` · `/reject` · `/defer` | A person edits, approves (copies batches into alerts), rejects or keeps it pending |
+| GET | `/api/drap/runs` · `/api/drap/history` | Past discovery runs · history of every alert change |
 
 **Tip:** while the backend is running, open `http://localhost:8000/docs` to test every endpoint by clicking buttons. FastAPI makes this page automatically.
 
@@ -204,8 +209,8 @@ dawacheck/
 │   │   ├── db.py          ← connects to SQLite
 │   │   ├── models.py      ← database tables
 │   │   ├── schemas.py     ← data formats for Gemini and the API
-│   │   ├── routers/       ← API endpoints (health, checks, alerts)
-│   │   ├── services/      ← the real work: Gemini calls + Python rules
+│   │   ├── routers/       ← API endpoints (health, checks, alerts, drap)
+│   │   ├── services/      ← the real work: Gemini calls + Python rules + DRAP discovery
 │   │   └── prompts/       ← text instructions for Gemini
 │   ├── seed/alerts.json   ← DRAP alerts loaded on first start
 │   ├── data/              ← dawacheck.db + cache/ (not on GitHub)
@@ -278,6 +283,9 @@ erDiagram
 |---|---|
 | **alerts** | Each DRAP alert: alert number, medicine name, type (falsified, substandard, unregistered, recall), reason, DRAP link |
 | **alert_batches** | The batch numbers listed in each alert. One alert can list many batches. `batch_norm` is a cleaned-up version used for matching. |
+| **drap_discoveries** | Alerts found automatically on dra.gov.pk: what was read from the page and PDF, the doubts, and the review status. **Not used for matching** until a person approves; approval copies them into `alerts`. |
+| **drap_events** | History: found, changed on DRAP, edited, approved, rejected, imported, seed updates |
+| **drap_runs** | Each "Check DRAP now": requests made, what was found, errors |
 | **checks** | One row per user check (one prescription and its packs): time, overall colour, Urdu schedule |
 | **packs** | Each medicine pack Gemini read, plus Python's alert and expiry results |
 | **rx_lines** | Each prescription line Gemini read, and whether the user confirmed or edited it |
@@ -334,3 +342,21 @@ flowchart TD
    - Only one person changes a shared file at a time.
    - If something breaks, go back to the last working commit.
 6. **Feature freeze at 14:35:** after that, only testing, the README, the backup video and the submission.
+
+
+---
+
+## DRAP discovery and human review (added 4 Dec)
+
+```mermaid
+flowchart LR
+    W["dra.gov.pk<br/>RSS feed · Recall Alerts · All Updates<br/>Safety Alerts · alert PDFs"] -->|polite: robots.txt,<br/>1.5 s apart, ≤ 30 per run| D["Discover + extract<br/>(Python, no AI)<br/>cross-check page vs PDF"]
+    D --> P[("drap_discoveries<br/>PENDING")]
+    P --> R{"Person reviews<br/>(Alerts page)"}
+    R -->|approve| A[("alerts<br/>TRUSTED")]
+    R -->|edit / keep pending| P
+    R -->|reject| X["not used"]
+    A --> M["matcher.check_batch<br/>for every pack photo"]
+```
+
+Reading DRAP is automatic; trusting it is not. Only approved batch numbers reach the matcher. Details: SPEC.md section 15.

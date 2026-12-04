@@ -489,6 +489,8 @@ Example: `"B.No. 380531"` → `"380531"`.
 
 - **Brand tokens:** lowercase alphanumeric words of 3 or more characters in the pack's `brand_name`, matched against the same kind of words in `product_name`. No brand means no overlap.
 - **Ties:** when several alerts match, the lowest `alert_id` wins.
+- **Product check on an exact match (section 15):** the status stays `ALERT_MATCH`, but the note says whether the pack's name agrees with the alert product (same brand; same generic but other brand; different medicine; name not readable). Short batches such as `042` can repeat between companies.
+- Only the `alerts` table is matched. Discovered DRAP notices are not, until a person approves them (section 15).
 - **Bad photo (decision 8):** if the upload's `image_issue ≠ "none"`, every pack from that upload is saved as **UNREADABLE**, and the response carries `retake_advice`.
 
 ### 8.3 Expiry (`expiry.py`)
@@ -875,8 +877,8 @@ Rules for every test:
 | **P0** Plan                               | Read docs, plan, questions                                                                                                                                                                                                                                                                               | none                                                                                       | Plan approved                                            | Done        |
 | **P1** Spec + skeleton                    | SPEC.md, folder tree with empty modules, requirements.txt, .env.example, .gitignore, pytest.ini, seed/alerts.json, both prompt files                                                                                                                                                                     | none                                                                                       | The tree exists and SPEC.md matches the agreed plan      | Done        |
 | **P2** Backend core                       | config, db, models, schemas, seed loading, matcher, expiry, gemini_client + extract_packs, demo_cache, routers: health, checks (create, packs, get), alerts. Verify model names and SDK signatures; pin deps.                                                                                            | `pytest -q tests/test_matcher.py tests/test_expiry.py tests/test_api.py` (Gemini mocked) | Those tests pass and `/docs` works                     | Done        |
-| **P3** Frontend core                      | Vite + Tailwind app, api.js, App, NewCheck (medicines), Results (pack cards), Alerts, UploadZone, ResultCard, StatusBadge, Disclaimer                                                                                                                                                                    | `npm run build`                                                                          | Uploading packs shows cards                              | Not started |
-| **P4** Prescription + compare             | extract_prescription, POST/PUT prescription, compare.py, schedule_ur.py, /compare, ConfirmRx + RxTable, full Results                                                                                                                                                                                     | `pytest -q tests/test_compare.py tests/test_schedule.py`                                 | The full flow works end to end                           | Built (mocked tests + build; not yet run with real Gemini) |
+| **P3** Frontend core                      | Vite + Tailwind app, api.js, App, NewCheck (medicines), Results (pack cards), Alerts, UploadZone, ResultCard, StatusBadge, Disclaimer                                                                                                                                                                    | `npm run build`                                                                          | Uploading packs shows cards                              | Done |
+| **P4** Prescription + compare             | extract_prescription, POST/PUT prescription, compare.py, schedule_ur.py, /compare, ConfirmRx + RxTable, full Results                                                                                                                                                                                     | `pytest -q tests/test_compare.py tests/test_schedule.py`                                 | The full flow works end to end                           | Done (also run end to end with real Gemini, 4 Dec) |
 | **P5** Audio + README                     | tts.py, /speak with 501 fallback, AudioButton. README: Windows 11 setup and run commands, env vars, AI tools used (Claude Code, Gemini model IDs), built before vs at the event, DRAP source links, disclaimer                                                                                           | one `Invoke-WebRequest` to `/speak`                                                    | WAV plays, or 501 with text and the text stays on screen | Done |
 | **P6** Stretch (only if the team says so) | `POST /checks/{id}/ask` (text or audio) with function calling: `lookup_alerts(batch_no, brand)` and `check_expiry(exp_raw)`, wired to the existing Python functions. Answers in Urdu (Arabic script) only, cite the alert number, never say "safe". If the output contains Devanagari, retry once. | manual                                                                                     | Urdu answer cites the alert number                       | Not planned |
 
@@ -948,6 +950,47 @@ These additions keep every rule above. Gemini still only reads, and Python still
   - `DELETE /alerts/{id}` (not for seed alerts: 422)
   - `GET /alerts/drap-updates`. It reads DRAP's official recall RSS feed, lists notices whose alert number is not saved, and writes nothing. Offline it returns 502 `drap_unreachable`.
 - CLI: `scripts/import_alerts.py FILE [--dry-run]`.
-- Batch numbers are never scraped: the feed has none, and the HTML tables are unreliable.
+- (Superseded by section 15: batch numbers are now read automatically from the DRAP pages and PDFs, but only *trusted* after a person approves them.)
 
 **TTS fixes (found in the live test):** the `genai.Client` is kept referenced for the whole call (a temporary client was garbage-collected and closed). TTS calls use `api_version="v1beta"`, because `speech_config` is not in v1.
+
+
+---
+
+## 15. DRAP discovery with human-verified batches (4 Dec)
+
+Goal: find new DRAP alerts automatically, read what they print, and let a person verify the batches before they are used. **Automated discovery is not automatic verification.** No Gemini anywhere in this pipeline.
+
+```
+dra.gov.pk ──▶ discover ──▶ extract (HTML + PDF) ──▶ drap_discoveries (pending) ──▶ person: approve / edit / reject / keep pending
+                                                                                        │ approve only
+                                                                                        ▼
+                                                     packs ──▶ matcher.check_batch ◀── alerts (trusted)
+```
+
+**Sources (official, read-only):** RSS feed `/category/safety_info/product_recalls/feed/` (feedparser); Recall Alerts `/category/safety_info/product_recalls/recall_alerts/[page/N/]` (full alert content, 10 per page); All Updates `/all-updates/`; Safety Alerts `/category/safety_info/safety_communication/safety_updates/` (no batches: information only); each alert's PDF (pdfplumber). httpx + BeautifulSoup.
+
+**Politeness (`drap_discovery.PoliteFetcher`):** robots.txt read first and obeyed (unavailable robots.txt = fetch nothing); only `https://dra.gov.pk` / `www.dra.gov.pk`, redirects off-site refused; `DRAP_REQUEST_DELAY_S` (1.5 s) between requests; `DRAP_MAX_REQUESTS` (30) per run; 20 s timeout; 8 MB cap; at most 12 PDFs and 3 single alert pages per run (the rest next run); `POST /drap/discover` refused with 429 within `DRAP_MIN_INTERVAL_S` (60 s) of the last run. A failing source is recorded in the run's `errors`; the others still count (`partial`). All sources failing → 502.
+
+**Extraction (`drap_extract.py`, pure):** title → alert number and kind (`recall` / `rapid_alert` / `safety` / `other`); info table → DRAP reference, action date, problem; product table (header with *Product* and *Batch*) → product name, generic (only from brackets or after "contains:"), manufacturer, batches, reason, classification (from the row's remarks, else the page). Batch cells split on spaces, commas, `&`, `and` and line breaks. **Issues** (never silently fixed): Batch/Manufacturer columns swapped in a row (read the other way round, flagged); product not named in the title; reference number ≠ alert number; non-ASCII or U+FFFD character in a batch (kept out of `batch_nos`, shown as unreadable); non-batch text in the batch column; batch of ≤ 3 characters; no batch; no product table. **PDF cross-check:** the Batch column's x-range from its header cell, read down to the "Risk Statement" heading; the page's batches must equal the PDF's, else both differences are issues. `extraction_status`: `complete` (no issues), `needs_review`, `no_batches` (safety), `not_extracted` (page not read yet).
+
+**Tables** (created by `create_all`; `alerts.discovery_id` added by `add_missing_columns`):
+
+| Table | Key columns |
+| ----- | ----------- |
+| drap_discoveries | `source_url` (unique), alert_no, title, kind, published_on, action_date, drap_ref, classification, pdf_url, found_via (JSON), discovered_at, last_seen_at, content_hash, extraction_status, extracted (JSON: products, issues, problem), pdf_check (JSON), draft (JSON: reviewer edits), review_status (`pending` \| `deferred` \| `approved` \| `rejected` \| `already_saved` \| `not_applicable`), reviewed_at, review_note, approved_payload (JSON), changed_after_review |
+| drap_events | at, discovery_id, alert_id, event, detail (JSON). Events: discovered, extracted, pdf_checked, content_changed, url_changed, matches_saved_alert, edited, approved, rejected, kept_pending, alert_added / alert_updated, seed_added / seed_updated, import_added / import_updated, manual_added, deleted |
+| drap_runs | started_at, finished_at, status (`ok` \| `partial` \| `failed`), requests_made, summary (JSON counts), errors (JSON) |
+| alerts | + `discovery_id` (null), `source` may be `drap_review` |
+
+**Duplicates and changes:** one discovery per page URL (fallback: same alert number for recall/rapid alerts, which records `url_changed`). Unchanged content (same `content_hash`) is skipped; a PDF that could not be fetched is retried next run. Changed content of an approved / already-saved / rejected notice → `pending` + `changed_after_review`; the approved `alerts` rows stay in use until a person re-approves. A pending notice whose every product is already saved (same alert number, same brand word) with exactly the same batch set → `already_saved`.
+
+**Approval rules (`drap_discovery.approve`):** recall / rapid alerts only; `source_checked` must be true; at least one included product; each included product needs a name and ≥ 1 batch, batches ASCII without U+FFFD and not repeated; the alert number must be known. Each product is upserted into `alerts` (same alert number + same name, else same brand word → update, else add) with `source = drap_review`, `verified_on = today`, `source_url` = the DRAP page, `discovery_id`. An approved notice cannot be rejected (409; delete the alert instead). Reject needs a reason; *keep pending* (`deferred`) also undoes a rejection.
+
+**Seed sync change:** `alerts_store.upsert(..., "seed")` no longer overwrites an alert whose `source` is `manual`, `import` or `drap_review` (counted as `kept`). The seed fix: alert 67 Ferris batches are `26G041`, `25M032` (were glued as `26G04125M032`).
+
+**API:** `POST /api/drap/discover?pages=1..5&pdfs=true` → `{run, counts}`; `GET /api/drap/discoveries?status=a,b&kind=…` → `{discoveries, counts, last_run}`; `GET /api/drap/discoveries/{id}` (with `events`); `PUT …/{id}/draft` `{products, note}`; `POST …/{id}/approve` `{products, source_checked, note, alert_no?, alert_date?}`; `POST …/{id}/reject` `{reason}`; `POST …/{id}/defer` `{note}`; `GET /api/drap/runs`; `GET /api/drap/history?alert_id=`. `AlertRef` (on packs) adds `verified_on` and `source`; `AlertOut` adds `discovery_id`.
+
+**Frontend:** `DrapReview.jsx` (Check DRAP now, "also read older alerts", run summary and errors, tabs To review / Approved / Already saved / Rejected / Safety information) and `DiscoveryCard.jsx` (links to page and PDF, PDF check, every issue, editable products, saved-alert comparison, confirmation box, Approve / Save edits / Keep pending / Reject, history). Replaces `DrapUpdates.jsx`.
+
+**Tests:** `tests/test_drap_discovery.py` (45, on real pages and PDFs saved 4 Dec 2026 in `tests/fixtures/drap/`, served through the real `PoliteFetcher`), `frontend/src/components/DrapReview.test.jsx` (8, Vitest + Testing Library, API mocked), live: `scripts/e2e_drap_review.py` (real dra.gov.pk + browser). CLI: `scripts/drap_discover.py [--pages N] [--no-pdfs]`.

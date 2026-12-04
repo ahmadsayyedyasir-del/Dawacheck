@@ -14,3 +14,6 @@ __pycache__/
 # Node
 node_modules/
 dist/
+
+# screenshots from scripts/e2e_drap_review.py
+e2e_shots/
