@@ -19,6 +19,7 @@ class AlertBatchRef:
     batch_norm: str
     product_name: str
     batch_no: str = ""  # as printed in the alert, for the explanation only
+    generic_name: str | None = None
 
 
 def batch_norm(s: str | None) -> str | None:
@@ -39,6 +40,35 @@ def _tokens(text: str | None) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) >= 3}
 
 
+# Words every pack and alert share; they say nothing about *which* medicine it is.
+_GENERIC_WORDS = {"tablet", "tablets", "tab", "capsule", "capsules", "cap", "injection", "inj", "cream", "syrup",
+                  "suspension", "drops", "infusion", "film", "coated", "ear", "eye", "nasal", "spray", "ophthalmic",
+                  "solution", "oral", "caplets", "vaccine", "each", "contains", "ointment", "gel", "sachet", "and"}
+
+
+def _name_words(*texts: str | None) -> set[str]:
+    return {w for t in texts for w in _tokens(t)
+            if w not in _GENERIC_WORDS and not re.fullmatch(r"\d+(?:mg|mcg|ml|g|ug|iu)?", w)}
+
+
+def _product_note(brand_name: str | None, generic_name: str | None, b: "AlertBatchRef") -> str:
+    """Says whether the pack's name agrees with the alert product. The status stays ALERT_MATCH either way:
+    the batch is exactly listed by DRAP, and a misread name must not hide a recalled pack."""
+    pack = _name_words(brand_name, generic_name)
+    if not pack:
+        return f" The medicine name could not be read on the pack, so also check that it is {b.product_name}."
+    if _name_words(brand_name) & _name_words(b.product_name) or (
+            not brand_name and pack & _name_words(b.product_name, b.generic_name)):
+        return f" The name on the pack also matches the alert product ({b.product_name})."
+    if pack & _name_words(b.product_name, b.generic_name):
+        return (f" The medicine is the same ({generic_name or b.generic_name}) but the brand on the pack "
+                f"({brand_name}) differs from the alert product ({b.product_name}). Show the pack and the DRAP "
+                "alert to a pharmacist before using it.")
+    return (f" But the name on the pack ({brand_name or generic_name}) does not look like the alert product "
+            f"({b.product_name}). Short batch numbers can repeat between companies, so show the pack and the "
+            "DRAP alert to a pharmacist before using it.")
+
+
 @dataclass(frozen=True)
 class AlertCheck:
     status: str                 # ALERT_MATCH | POSSIBLE_MATCH | NO_ALERT_FOUND | UNREADABLE
@@ -51,6 +81,7 @@ def check_batch(
     confidence: float,
     brand_name: str | None,
     alert_batches: list[AlertBatchRef],
+    generic_name: str | None = None,
 ) -> AlertCheck:
     """SPEC 8.2, first rule that applies wins; ties go to the lowest alert_id. Also says why, in plain words."""
     norm = batch_norm(batch_no)
@@ -63,13 +94,14 @@ def check_batch(
     for b in ordered:
         if b.batch_norm == norm:
             return AlertCheck("ALERT_MATCH", b.alert_id,
-                              f"Batch {norm} is exactly the batch listed in this DRAP alert ({b.batch_no or b.batch_norm}).")
+                              f"Batch {norm} is exactly the batch listed in this DRAP alert "
+                              f"({b.batch_no or b.batch_norm})." + _product_note(brand_name, generic_name, b))
     brand = _tokens(brand_name)
     for b in ordered:
         if confusable(norm) == confusable(b.batch_norm):
             return AlertCheck("POSSIBLE_MATCH", b.alert_id,
                               f"Batch {norm} differs from alert batch {b.batch_norm} only by look-alike characters "
-                              "(O/0, I/1, S/5, B/8, Z/2). Check the printed batch carefully.")
+                              "(O/0, I/L/1, S/5, B/8, Z/2). Check the printed batch carefully.")
         if SequenceMatcher(None, norm, b.batch_norm).ratio() >= SIMILARITY and brand & _tokens(b.product_name):
             return AlertCheck("POSSIBLE_MATCH", b.alert_id,
                               f"Batch {norm} is very close to alert batch {b.batch_norm}, and the brand name matches "

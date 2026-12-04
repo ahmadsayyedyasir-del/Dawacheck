@@ -74,7 +74,8 @@ def pack_out(p: Pack) -> PackOut:
     if p.alert is not None and p.alert_status in ("ALERT_MATCH", "POSSIBLE_MATCH"):
         a = p.alert
         alert = AlertRef(alert_no=a.alert_no, classification=a.classification, source_url=a.source_url,
-                         product_name=a.product_name, reason=a.reason, alert_date=a.alert_date)
+                         product_name=a.product_name, reason=a.reason, alert_date=a.alert_date,
+                         verified_on=a.verified_on, source=a.source)
     return PackOut(
         id=p.id, image_index=p.image_index, brand_name=p.brand_name, generic_name=p.generic_name,
         strength=p.strength, dosage_form=p.dosage_form, batch_no=p.batch_no, exp_raw=p.exp_raw,
@@ -111,8 +112,9 @@ def upload_packs(check_id: int, images: list[UploadFile] | None = File(None), db
     scan = result.scan
 
     refs = [
-        AlertBatchRef(alert_id=b.alert_id, batch_norm=b.batch_norm, product_name=name, batch_no=b.batch_no)
-        for b, name in db.execute(select(AlertBatch, Alert.product_name).join(Alert))
+        AlertBatchRef(alert_id=b.alert_id, batch_norm=b.batch_norm, product_name=name, batch_no=b.batch_no,
+                      generic_name=generic)
+        for b, name, generic in db.execute(select(AlertBatch, Alert.product_name, Alert.generic_name).join(Alert))
     ]
     today = date.today()
 
@@ -126,7 +128,7 @@ def upload_packs(check_id: int, images: list[UploadFile] | None = File(None), db
             note = (f"The photo looks {_ISSUE_WORDS.get(scan.image_issue, 'unclear')}, so the batch was not "
                     "checked. Retake the photo.")
         else:
-            r = check_batch(item.batch_no, item.confidence, item.brand_name, refs)
+            r = check_batch(item.batch_no, item.confidence, item.brand_name, refs, item.generic_name)
             status, alert_id, note = r.status, r.alert_id, r.note
         exp = check_expiry(item.exp_raw, item.mfg_raw, today)
         rows.append(Pack(
