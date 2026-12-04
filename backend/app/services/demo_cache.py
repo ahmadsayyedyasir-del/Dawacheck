@@ -27,3 +27,19 @@ def write(key: str, call_name: str, model: str, data: dict) -> None:
     config.CACHE_DIR.mkdir(parents=True, exist_ok=True)
     payload = {"call": call_name, "model": model, "created_at": datetime.now(timezone.utc).isoformat(), "data": data}
     (config.CACHE_DIR / f"{key}.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def read_bytes(key: str, ext: str) -> bytes | None:
+    """A saved binary answer (e.g. TTS audio): data/cache/<key>.<ext>, next to its <key>.json metadata."""
+    path = config.CACHE_DIR / f"{key}.{ext}"
+    try:
+        return path.read_bytes() if path.is_file() else None
+    except OSError:
+        return None
+
+
+def write_bytes(key: str, call_name: str, model: str, data: bytes, ext: str) -> None:
+    config.CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    (config.CACHE_DIR / f"{key}.{ext}").write_bytes(data)
+    meta = {"call": call_name, "model": model, "created_at": datetime.now(timezone.utc).isoformat(), "file": f"{key}.{ext}"}
+    (config.CACHE_DIR / f"{key}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")

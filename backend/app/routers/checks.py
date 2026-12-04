@@ -1,7 +1,8 @@
-"""Checks: create, packs, get (P2); prescription, confirm, compare (P4). Speak comes in P5."""
+"""Checks: create, packs, get (P2); prescription, confirm, compare (P4); speak (P5)."""
 from datetime import date, timezone
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi.responses import JSONResponse
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -10,7 +11,7 @@ from app.models import Alert, AlertBatch, Check, Pack, RxLineRow
 from app.schemas import (AlertRef, CheckCreated, CheckOut, CompareLineOut, CompareOut, ExtraPackOut, LineOut,
                          LinesResponse, PackOut, PacksResponse, PrescriptionPut, PrescriptionResponse)
 from app.services import compare as cmp
-from app.services import schedule_ur
+from app.services import schedule_ur, tts
 from app.services.expiry import expiry_status, parse_expiry
 from app.services.extract import extract_packs, extract_prescription
 from app.services.matcher import AlertBatchRef, alert_status, batch_norm
@@ -249,3 +250,19 @@ def compare_check(check_id: int, db: Session = Depends(get_db)):
     check.status = "compared"
     db.commit()
     return response
+
+
+@router.post("/checks/{check_id}/speak", responses={200: {"content": {"audio/wav": {}}}})
+def speak_check(check_id: int, db: Session = Depends(get_db)):
+    """Gemini TTS speaks the Urdu schedule only (SPEC 7.6). Any failure: 501 + the Urdu text, shown as text."""
+    check = get_check(db, check_id)
+    if check.status != "compared" or not check.compare_json:
+        raise api_error(422, "validation", "Compare the prescription with the packs before playing audio.")
+    text = tts.speech_text(check.compare_json, {ln.id: ln.drug_text for ln in check.lines})
+    try:
+        wav = tts.speak_urdu(text)
+    except tts.TTSUnavailable:
+        return JSONResponse(status_code=501, content={
+            "error": "tts_unavailable", "detail": "Audio is not available. Showing text only.",
+            "text": check.urdu_summary or text})
+    return Response(content=wav, media_type="audio/wav")

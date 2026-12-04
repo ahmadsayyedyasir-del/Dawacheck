@@ -16,8 +16,8 @@ class Settings(BaseSettings):
 
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.8-flash"
-    GEMINI_FALLBACK_MODEL: str = ""
-    GEMINI_TTS_MODEL: str = ""
+    GEMINI_FALLBACK_MODEL: str = "gemini-3.5-flash"
+    GEMINI_TTS_MODEL: str = "gemini-3.8-flash-tts"
     DATABASE_URL: str = "sqlite:///./data/dawacheck.db"
     DEMO_CACHE: bool = False
     GEMINI_TIMEOUT_S: int = 25  # per call
