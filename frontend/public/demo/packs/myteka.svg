@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" role="img" aria-label="Sample pack: Myteka 10mg">
+  <rect width="480" height="320" fill="#ECE7DC"/>
+  <rect x="28" y="26" width="424" height="268" rx="6" fill="#FFFFFF" stroke="#CFC7B8" stroke-width="2"/>
+  <rect x="28" y="26" width="424" height="70" rx="6" fill="#3E4C7A"/>
+  <rect x="28" y="80" width="424" height="16" fill="#3E4C7A"/>
+  <text x="52" y="72" font-family="Arial, sans-serif" font-size="38" font-weight="700" fill="#FFFFFF">Myteka</text>
+  <text x="428" y="72" text-anchor="end" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="#FFFFFF">10mg</text>
+  <text x="52" y="130" font-family="Arial, sans-serif" font-size="17" fill="#33403F">Montelukast sodium film coated tablets</text>
+  <text x="52" y="154" font-family="Arial, sans-serif" font-size="13" fill="#6B7473">Sample pack for DawaCheck demo. Not a real product.</text>
+  <rect x="52" y="182" width="250" height="88" fill="#F7F4EE" stroke="#CFC7B8"/>
+  <text x="66" y="214" font-family="Courier New, monospace" font-size="20" font-weight="700" fill="#1C2B2D">B.No. 155964</text>
+  <text x="66" y="252" font-family="Courier New, monospace" font-size="20" font-weight="700" fill="#1C2B2D">EXP 08/2027</text>
+  <g fill="#1C2B2D"></g>
+</svg>

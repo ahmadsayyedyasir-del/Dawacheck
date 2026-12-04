@@ -1,0 +1,391 @@
+{
+ "_note": "Sample data for Demo mode. Built by running DawaCheck's own Python rules (matcher, expiry, compare, schedule_ur) on fake prescriptions, on 2026-12-04. No real patient data.",
+ "samples": [
+  {
+   "key": "red",
+   "title": "A batch listed in a DRAP alert",
+   "packImages": [
+    "/demo/packs/myteka.svg",
+    "/demo/packs/dawamol.svg"
+   ],
+   "check": {
+    "check_id": -1,
+    "created_at": "2026-12-04T10:00:00Z",
+    "status": "compared",
+    "overall": "RED",
+    "model_id": "sample",
+    "urdu_summary": "مسئلہ ملا ہے۔ دوا استعمال کرنے سے پہلے فارماسسٹ سے رابطہ کریں۔\nMyteka: رات ایک، ۳۰ دن تک\nیہ بیچ ڈریپ الرٹ 69 میں شامل ہے۔ استعمال سے پہلے فارماسسٹ سے رابطہ کریں\nDawamol: صبح ایک، رات ایک، ۵ دن تک، کھانے کے بعد",
+    "lines": [
+     {
+      "id": 101,
+      "line_no": 1,
+      "drug_text": "Myteka",
+      "strength": "10mg",
+      "dosage_form": "tab",
+      "frequency_raw": "0+0+1",
+      "duration_raw": "30 days",
+      "notes": null,
+      "legibility": "clear",
+      "confidence": 0.9,
+      "confirmed": true,
+      "edited": false
+     },
+     {
+      "id": 102,
+      "line_no": 2,
+      "drug_text": "Dawamol",
+      "strength": "500mg",
+      "dosage_form": "tab",
+      "frequency_raw": "1+0+1",
+      "duration_raw": "5 days",
+      "notes": "after meals",
+      "legibility": "clear",
+      "confidence": 0.9,
+      "confirmed": true,
+      "edited": false
+     }
+    ],
+    "packs": [
+     {
+      "id": 201,
+      "image_index": 0,
+      "brand_name": "Myteka",
+      "generic_name": "montelukast sodium",
+      "strength": "10mg",
+      "dosage_form": "tablet",
+      "batch_no": "155964",
+      "exp_raw": "EXP 08/2027",
+      "mfg_raw": null,
+      "reg_no": null,
+      "manufacturer": "Hilton Pharma (Pvt) Ltd., Karachi",
+      "has_2d_barcode": false,
+      "legibility": "clear",
+      "confidence": 0.92,
+      "alert_status": "ALERT_MATCH",
+      "alert": {
+       "alert_no": "69",
+       "classification": "falsified",
+       "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/69-recall-alert-substandard-myteka-10mg-tablet-betawis-g-cream-promass-infusion-100ml/",
+       "product_name": "Myteka 10mg Film Coated Tablet",
+       "reason": "Spurious: DTL Punjab, Faisalabad found the product does not contain the active ingredient.",
+       "alert_date": "2026-12-04",
+       "verified_on": "2026-12-04",
+       "source": "seed"
+      },
+      "alert_note": "Batch 155964 is exactly the batch listed in this DRAP alert (155964). The name on the pack also matches the alert product (Myteka 10mg Film Coated Tablet).",
+      "expiry_status": "OK",
+      "exp_date": "2027-08-31",
+      "expiry_note": "Expires on 31 Aug 2027 (end of the printed month), 270 days from today. This checks the date only, not the medicine's quality."
+     },
+     {
+      "id": 202,
+      "image_index": 1,
+      "brand_name": "Dawamol",
+      "generic_name": "paracetamol",
+      "strength": "500mg",
+      "dosage_form": "tablet",
+      "batch_no": "DM2611",
+      "exp_raw": "EXP 03/2028",
+      "mfg_raw": null,
+      "reg_no": null,
+      "manufacturer": null,
+      "has_2d_barcode": true,
+      "legibility": "clear",
+      "confidence": 0.92,
+      "alert_status": "NO_ALERT_FOUND",
+      "alert": null,
+      "alert_note": "Batch DM2611 is not in any of the 15 DRAP alerts saved in this app. This does not mean the medicine is safe.",
+      "expiry_status": "OK",
+      "exp_date": "2028-03-31",
+      "expiry_note": "Expires on 31 Mar 2028 (end of the printed month), 483 days from today. This checks the date only, not the medicine's quality."
+     }
+    ],
+    "compare": {
+     "results": [
+      {
+       "line_id": 101,
+       "pack_id": 201,
+       "status": "MATCHES_READING",
+       "name_score": 1.0,
+       "reason": "\"Myteka\" matched the pack's brand name \"Myteka\" (100% similar) and the strength is the same (10mg = 10mg). This matches what we read; still confirm with your pharmacist.",
+       "schedule_ur": "رات ایک، ۳۰ دن تک\nیہ بیچ ڈریپ الرٹ 69 میں شامل ہے۔ استعمال سے پہلے فارماسسٹ سے رابطہ کریں",
+       "schedule_en": "Night: 1, for 30 days\nThis batch is in DRAP alert 69. Contact a pharmacist before use."
+      },
+      {
+       "line_id": 102,
+       "pack_id": 202,
+       "status": "MATCHES_READING",
+       "name_score": 1.0,
+       "reason": "\"Dawamol\" matched the pack's brand name \"Dawamol\" (100% similar) and the strength is the same (500mg = 500mg). This matches what we read; still confirm with your pharmacist.",
+       "schedule_ur": "صبح ایک، رات ایک، ۵ دن تک، کھانے کے بعد",
+       "schedule_en": "Morning: 1, Night: 1, for 5 days, After meals"
+      }
+     ],
+     "extra_packs": [],
+     "overall": "RED",
+     "urdu_summary": "مسئلہ ملا ہے۔ دوا استعمال کرنے سے پہلے فارماسسٹ سے رابطہ کریں۔\nMyteka: رات ایک، ۳۰ دن تک\nیہ بیچ ڈریپ الرٹ 69 میں شامل ہے۔ استعمال سے پہلے فارماسسٹ سے رابطہ کریں\nDawamol: صبح ایک، رات ایک، ۵ دن تک، کھانے کے بعد",
+     "english_summary": "Problem found. Contact a pharmacist before using this medicine.\nMyteka: Night: 1, for 30 days\nThis batch is in DRAP alert 69. Contact a pharmacist before use.\nDawamol: Morning: 1, Night: 1, for 5 days, After meals"
+    }
+   }
+  },
+  {
+   "key": "amber",
+   "title": "Expiry date not printed clearly",
+   "packImages": [
+    "/demo/packs/sampelin.svg",
+    "/demo/packs/ibuform.svg"
+   ],
+   "check": {
+    "check_id": -2,
+    "created_at": "2026-12-04T10:00:00Z",
+    "status": "compared",
+    "overall": "AMBER",
+    "model_id": "sample",
+    "urdu_summary": "کچھ چیزوں کی جانچ ضروری ہے۔ فارماسسٹ سے پوچھیں۔\nSampelin: صبح ایک، رات ایک، ۵ دن تک، کھانے کے بعد\nIbuform: دن میں تین بار، ۳ دن تک، کھانے کے بعد\nOmeprel: صبح ایک، ۱۴ دن تک، خالی پیٹ",
+    "lines": [
+     {
+      "id": 111,
+      "line_no": 1,
+      "drug_text": "Sampelin",
+      "strength": "625mg",
+      "dosage_form": "tab",
+      "frequency_raw": "1+0+1",
+      "duration_raw": "5 days",
+      "notes": "after meals",
+      "legibility": "clear",
+      "confidence": 0.9,
+      "confirmed": true,
+      "edited": false
+     },
+     {
+      "id": 112,
+      "line_no": 2,
+      "drug_text": "Ibuform",
+      "strength": "400mg",
+      "dosage_form": "tab",
+      "frequency_raw": "TDS",
+      "duration_raw": "3 days",
+      "notes": "after meals",
+      "legibility": "clear",
+      "confidence": 0.9,
+      "confirmed": true,
+      "edited": false
+     },
+     {
+      "id": 113,
+      "line_no": 3,
+      "drug_text": "Omeprel",
+      "strength": "20mg",
+      "dosage_form": "tab",
+      "frequency_raw": "1+0+0",
+      "duration_raw": "14 days",
+      "notes": "empty stomach",
+      "legibility": "partial",
+      "confidence": 0.64,
+      "confirmed": true,
+      "edited": false
+     }
+    ],
+    "packs": [
+     {
+      "id": 211,
+      "image_index": 0,
+      "brand_name": "Sampelin",
+      "generic_name": "amoxicillin + clavulanic acid",
+      "strength": "625mg",
+      "dosage_form": "tablet",
+      "batch_no": "SL4471",
+      "exp_raw": "",
+      "mfg_raw": null,
+      "reg_no": null,
+      "manufacturer": null,
+      "has_2d_barcode": false,
+      "legibility": "clear",
+      "confidence": 0.92,
+      "alert_status": "NO_ALERT_FOUND",
+      "alert": null,
+      "alert_note": "Batch SL4471 is not in any of the 15 DRAP alerts saved in this app. This does not mean the medicine is safe.",
+      "expiry_status": "UNKNOWN",
+      "exp_date": null,
+      "expiry_note": "No expiry date could be read from the photo. Check the pack yourself."
+     },
+     {
+      "id": 212,
+      "image_index": 1,
+      "brand_name": "Ibuform",
+      "generic_name": "ibuprofen",
+      "strength": "400mg",
+      "dosage_form": "tablet",
+      "batch_no": null,
+      "exp_raw": "EXP 11/2027",
+      "mfg_raw": null,
+      "reg_no": null,
+      "manufacturer": null,
+      "has_2d_barcode": false,
+      "legibility": "partial",
+      "confidence": 0.71,
+      "alert_status": "UNREADABLE",
+      "alert": null,
+      "alert_note": "No batch number could be read from the photo, so it was not checked.",
+      "expiry_status": "OK",
+      "exp_date": "2027-11-30",
+      "expiry_note": "Expires on 30 Nov 2027 (end of the printed month), 361 days from today. This checks the date only, not the medicine's quality."
+     }
+    ],
+    "compare": {
+     "results": [
+      {
+       "line_id": 111,
+       "pack_id": 211,
+       "status": "MATCHES_READING",
+       "name_score": 1.0,
+       "reason": "\"Sampelin\" matched the pack's brand name \"Sampelin\" (100% similar) and the strength is the same (625mg = 625mg). This matches what we read; still confirm with your pharmacist.",
+       "schedule_ur": "صبح ایک، رات ایک، ۵ دن تک، کھانے کے بعد",
+       "schedule_en": "Morning: 1, Night: 1, for 5 days, After meals"
+      },
+      {
+       "line_id": 112,
+       "pack_id": 212,
+       "status": "MATCHES_READING",
+       "name_score": 1.0,
+       "reason": "\"Ibuform\" matched the pack's brand name \"Ibuform\" (100% similar) and the strength is the same (400mg = 400mg). This matches what we read; still confirm with your pharmacist.",
+       "schedule_ur": "دن میں تین بار، ۳ دن تک، کھانے کے بعد",
+       "schedule_en": "Three times a day, for 3 days, After meals"
+      },
+      {
+       "line_id": 113,
+       "pack_id": null,
+       "status": "NOT_FOUND_IN_PACKS",
+       "name_score": 0.53,
+       "reason": "No pack name was close enough to \"Omeprel\" (best was 53%; we need at least 60%). Was this medicine given to you?",
+       "schedule_ur": "صبح ایک، ۱۴ دن تک، خالی پیٹ",
+       "schedule_en": "Morning: 1, for 14 days, On an empty stomach"
+      }
+     ],
+     "extra_packs": [],
+     "overall": "AMBER",
+     "urdu_summary": "کچھ چیزوں کی جانچ ضروری ہے۔ فارماسسٹ سے پوچھیں۔\nSampelin: صبح ایک، رات ایک، ۵ دن تک، کھانے کے بعد\nIbuform: دن میں تین بار، ۳ دن تک، کھانے کے بعد\nOmeprel: صبح ایک، ۱۴ دن تک، خالی پیٹ",
+     "english_summary": "Some things need checking. Ask your pharmacist.\nSampelin: Morning: 1, Night: 1, for 5 days, After meals\nIbuform: Three times a day, for 3 days, After meals\nOmeprel: Morning: 1, for 14 days, On an empty stomach"
+    }
+   }
+  },
+  {
+   "key": "grey",
+   "title": "No problem found in what we could read",
+   "packImages": [
+    "/demo/packs/dawamol.svg",
+    "/demo/packs/omeprel.svg"
+   ],
+   "check": {
+    "check_id": -3,
+    "created_at": "2026-12-04T10:00:00Z",
+    "status": "compared",
+    "overall": "GREY",
+    "model_id": "sample",
+    "urdu_summary": "جو ہم پڑھ سکے اس میں کوئی مسئلہ نہیں ملا۔ اپنے فارماسسٹ سے تصدیق کریں۔\nDawamol: صبح ایک، دوپہر ایک، رات ایک، ۳ دن تک\nOmeprel: صبح ایک، ۱۴ دن تک، خالی پیٹ",
+    "lines": [
+     {
+      "id": 121,
+      "line_no": 1,
+      "drug_text": "Dawamol",
+      "strength": "500mg",
+      "dosage_form": "tab",
+      "frequency_raw": "1+1+1",
+      "duration_raw": "3 days",
+      "notes": null,
+      "legibility": "clear",
+      "confidence": 0.9,
+      "confirmed": true,
+      "edited": false
+     },
+     {
+      "id": 122,
+      "line_no": 2,
+      "drug_text": "Omeprel",
+      "strength": "20mg",
+      "dosage_form": "tab",
+      "frequency_raw": "1+0+0",
+      "duration_raw": "14 days",
+      "notes": "empty stomach",
+      "legibility": "clear",
+      "confidence": 0.9,
+      "confirmed": true,
+      "edited": false
+     }
+    ],
+    "packs": [
+     {
+      "id": 221,
+      "image_index": 0,
+      "brand_name": "Dawamol",
+      "generic_name": "paracetamol",
+      "strength": "500mg",
+      "dosage_form": "tablet",
+      "batch_no": "DM2611",
+      "exp_raw": "EXP 03/2028",
+      "mfg_raw": null,
+      "reg_no": null,
+      "manufacturer": null,
+      "has_2d_barcode": true,
+      "legibility": "clear",
+      "confidence": 0.92,
+      "alert_status": "NO_ALERT_FOUND",
+      "alert": null,
+      "alert_note": "Batch DM2611 is not in any of the 15 DRAP alerts saved in this app. This does not mean the medicine is safe.",
+      "expiry_status": "OK",
+      "exp_date": "2028-03-31",
+      "expiry_note": "Expires on 31 Mar 2028 (end of the printed month), 483 days from today. This checks the date only, not the medicine's quality."
+     },
+     {
+      "id": 222,
+      "image_index": 1,
+      "brand_name": "Omeprel",
+      "generic_name": "omeprazole",
+      "strength": "20mg",
+      "dosage_form": "capsule",
+      "batch_no": "OM7720",
+      "exp_raw": "EXP 06/2028",
+      "mfg_raw": null,
+      "reg_no": null,
+      "manufacturer": null,
+      "has_2d_barcode": false,
+      "legibility": "clear",
+      "confidence": 0.92,
+      "alert_status": "NO_ALERT_FOUND",
+      "alert": null,
+      "alert_note": "Batch OM7720 is not in any of the 15 DRAP alerts saved in this app. This does not mean the medicine is safe.",
+      "expiry_status": "OK",
+      "exp_date": "2028-06-30",
+      "expiry_note": "Expires on 30 Jun 2028 (end of the printed month), 574 days from today. This checks the date only, not the medicine's quality."
+     }
+    ],
+    "compare": {
+     "results": [
+      {
+       "line_id": 121,
+       "pack_id": 221,
+       "status": "MATCHES_READING",
+       "name_score": 1.0,
+       "reason": "\"Dawamol\" matched the pack's brand name \"Dawamol\" (100% similar) and the strength is the same (500mg = 500mg). This matches what we read; still confirm with your pharmacist.",
+       "schedule_ur": "صبح ایک، دوپہر ایک، رات ایک، ۳ دن تک",
+       "schedule_en": "Morning: 1, Noon: 1, Night: 1, for 3 days"
+      },
+      {
+       "line_id": 122,
+       "pack_id": 222,
+       "status": "MATCHES_READING",
+       "name_score": 1.0,
+       "reason": "\"Omeprel\" matched the pack's brand name \"Omeprel\" (100% similar) and the strength is the same (20mg = 20mg). This matches what we read; still confirm with your pharmacist.",
+       "schedule_ur": "صبح ایک، ۱۴ دن تک، خالی پیٹ",
+       "schedule_en": "Morning: 1, for 14 days, On an empty stomach"
+      }
+     ],
+     "extra_packs": [],
+     "overall": "GREY",
+     "urdu_summary": "جو ہم پڑھ سکے اس میں کوئی مسئلہ نہیں ملا۔ اپنے فارماسسٹ سے تصدیق کریں۔\nDawamol: صبح ایک، دوپہر ایک، رات ایک، ۳ دن تک\nOmeprel: صبح ایک، ۱۴ دن تک، خالی پیٹ",
+     "english_summary": "No problems found in what we could read. Confirm with your pharmacist.\nDawamol: Morning: 1, Noon: 1, Night: 1, for 3 days\nOmeprel: Morning: 1, for 14 days, On an empty stomach"
+    }
+   }
+  }
+ ]
+}
