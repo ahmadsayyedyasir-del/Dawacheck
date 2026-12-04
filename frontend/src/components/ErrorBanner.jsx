@@ -1,38 +1,40 @@
-// Friendly banner for backend errors and "backend unreachable".
-const HINTS = {
-  network: "Start the backend (uvicorn on port 8000), then try again.",
-  gemini_busy: "Wait a minute, then try again.",
-  quota_exhausted: "Saved demo photos still work: their answers are replayed with a \"cached\" badge.",
-  validation: "Check the prescription lines, then press \"Looks right\" again.",
-  gemini_timeout: "Try again. A clear photo in good light reads faster.",
-  gemini_setup: "Put a Gemini key from another Google project in backend/.env.",
-  gemini_unreachable: "Check the internet connection, or turn on DEMO_CACHE=1 for saved answers.",
-  bad_file: "Use JPEG, PNG or WebP photos under 5 MB.",
-  drap_unreachable: "The saved alerts still work offline. Try again when you are online.",
-  duplicate: "It is already in the list below.",
-};
+import Notice from "./Notice.jsx";
+import { useLang } from "../i18n/lang.jsx";
 
-// Fixed wording for some errors, whatever detail the backend sent.
-const MESSAGES = {
-  quota_exhausted: "Gemini free quota is used up. Wait, use another API key, or use saved demo photos.",
-};
+// Friendly banner for backend errors and "backend unreachable". The hint under the message says what to do.
+const HINTED = new Set([
+  "network",
+  "gemini_busy",
+  "quota_exhausted",
+  "validation",
+  "gemini_timeout",
+  "gemini_setup",
+  "gemini_unreachable",
+  "bad_file",
+  "drap_unreachable",
+  "duplicate",
+]);
 
 export default function ErrorBanner({ error, onDismiss }) {
+  const { t } = useLang();
   if (!error) return null;
-  const hint = HINTS[error.error];
+  const hint = HINTED.has(error.error) ? t(`hint.${error.error}`) : null;
+  // Fixed wording for some errors, whatever detail the backend sent.
+  const title = error.error === "quota_exhausted" ? t("msg.quota_exhausted") : error.detail;
   return (
-    <div role="alert" className="mb-5 rounded-md border-l-4 border-red bg-red-wash px-4 py-3">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="font-semibold text-red">{MESSAGES[error.error] || error.detail}</p>
-          {hint && <p className="mt-1 text-sm text-ink">{hint}</p>}
-        </div>
-        {onDismiss && (
-          <button type="button" onClick={onDismiss} className="text-sm text-ink-soft underline">
-            Close
+    <Notice
+      tone="red"
+      className="mb-5"
+      title={title}
+      action={
+        onDismiss && (
+          <button type="button" onClick={onDismiss} className="shrink-0 text-sm text-muted underline">
+            {t("error.close")}
           </button>
-        )}
-      </div>
-    </div>
+        )
+      }
+    >
+      {hint}
+    </Notice>
   );
 }
