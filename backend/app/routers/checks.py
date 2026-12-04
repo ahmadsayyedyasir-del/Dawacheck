@@ -12,15 +12,16 @@ from app.schemas import (AlertRef, CheckCreated, CheckOut, CompareLineOut, Compa
                          LinesResponse, PackOut, PacksResponse, PrescriptionPut, PrescriptionResponse)
 from app.services import compare as cmp
 from app.services import schedule_ur, tts
-from app.services.expiry import expiry_status, parse_expiry
+from app.services.expiry import check_expiry
 from app.services.extract import extract_packs, extract_prescription
-from app.services.matcher import AlertBatchRef, alert_status, batch_norm
+from app.services.matcher import AlertBatchRef, batch_norm, check_batch
 
 router = APIRouter()
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_PACK_FILES = 4
-EDITABLE = ("drug_text", "strength", "frequency_raw", "duration_raw")
+EDITABLE = ("drug_text", "strength", "frequency_raw", "duration_raw", "notes")
+_ISSUE_WORDS = {"blur": "blurry", "glare": "shiny (glare)", "cropped": "cut off", "not_medicine": "not a medicine pack"}
 
 
 def api_error(status: int, code: str, detail: str) -> HTTPException:
@@ -71,13 +72,16 @@ def pack_out(p: Pack) -> PackOut:
     raw = p.raw_json or {}
     alert = None
     if p.alert is not None and p.alert_status in ("ALERT_MATCH", "POSSIBLE_MATCH"):
-        alert = AlertRef(alert_no=p.alert.alert_no, classification=p.alert.classification, source_url=p.alert.source_url)
+        a = p.alert
+        alert = AlertRef(alert_no=a.alert_no, classification=a.classification, source_url=a.source_url,
+                         product_name=a.product_name, reason=a.reason, alert_date=a.alert_date)
     return PackOut(
         id=p.id, image_index=p.image_index, brand_name=p.brand_name, generic_name=p.generic_name,
         strength=p.strength, dosage_form=p.dosage_form, batch_no=p.batch_no, exp_raw=p.exp_raw,
         mfg_raw=raw.get("mfg_raw"), reg_no=p.reg_no, manufacturer=raw.get("manufacturer"),
         has_2d_barcode=p.has_2d_barcode, legibility=p.legibility, confidence=p.confidence,
-        alert_status=p.alert_status, alert=alert, expiry_status=p.expiry_status, exp_date=p.exp_date,
+        alert_status=p.alert_status, alert=alert, alert_note=p.alert_note,
+        expiry_status=p.expiry_status, exp_date=p.exp_date, expiry_note=p.expiry_note,
     )
 
 
@@ -107,7 +111,7 @@ def upload_packs(check_id: int, images: list[UploadFile] | None = File(None), db
     scan = result.scan
 
     refs = [
-        AlertBatchRef(alert_id=b.alert_id, batch_norm=b.batch_norm, product_name=name)
+        AlertBatchRef(alert_id=b.alert_id, batch_norm=b.batch_norm, product_name=name, batch_no=b.batch_no)
         for b, name in db.execute(select(AlertBatch, Alert.product_name).join(Alert))
     ]
     today = date.today()
@@ -117,18 +121,21 @@ def upload_packs(check_id: int, images: list[UploadFile] | None = File(None), db
     db.expire(check, ["packs"])
     rows = []
     for item in scan.items:
-        if scan.image_issue != "none":
-            status, alert_id = "UNREADABLE", None  # decision 8: bad photo, no verdict
+        if scan.image_issue != "none":  # decision 8: bad photo, no verdict
+            status, alert_id = "UNREADABLE", None
+            note = (f"The photo looks {_ISSUE_WORDS.get(scan.image_issue, 'unclear')}, so the batch was not "
+                    "checked. Retake the photo.")
         else:
-            status, alert_id = alert_status(item.batch_no, item.confidence, item.brand_name, refs)
-        exp_date = parse_expiry(item.exp_raw)
+            r = check_batch(item.batch_no, item.confidence, item.brand_name, refs)
+            status, alert_id, note = r.status, r.alert_id, r.note
+        exp = check_expiry(item.exp_raw, item.mfg_raw, today)
         rows.append(Pack(
             check_id=check.id, image_index=item.image_index, brand_name=item.brand_name,
             generic_name=item.generic_name, strength=item.strength, dosage_form=item.dosage_form,
             batch_no=item.batch_no, batch_norm=batch_norm(item.batch_no), exp_raw=item.exp_raw,
-            exp_date=exp_date, reg_no=item.reg_no, has_2d_barcode=item.has_2d_barcode,
+            exp_date=exp.exp_date, reg_no=item.reg_no, has_2d_barcode=item.has_2d_barcode,
             legibility=item.legibility, confidence=item.confidence, alert_status=status, alert_id=alert_id,
-            expiry_status=expiry_status(exp_date, today), raw_json=item.model_dump(),
+            alert_note=note, expiry_status=exp.status, expiry_note=exp.note, raw_json=item.model_dump(),
         ))
     db.add_all(rows)
     if result.model_id:
@@ -221,10 +228,11 @@ def compare_check(check_id: int, db: Session = Depends(get_db)):
         raise api_error(422, "validation", "Confirm the prescription lines (\"Looks right\") before comparing.")
     lines = [ln for ln in check.lines if ln.confirmed]
     packs = {p.id: p for p in check.packs}
+    pack_ins = {p.id: cmp.PackIn(p.id, p.image_index, p.brand_name, p.generic_name, p.strength, p.alert_status,
+                                 p.expiry_status) for p in packs.values()}
     result = cmp.compare(
         [cmp.LineIn(ln.id, ln.line_no, ln.drug_text, ln.strength, ln.legibility, ln.edited) for ln in lines],
-        [cmp.PackIn(p.id, p.image_index, p.brand_name, p.generic_name, p.strength, p.alert_status, p.expiry_status)
-         for p in packs.values()],
+        list(pack_ins.values()),
     )
     line_by_id = {ln.id: ln for ln in lines}
     out, summary_lines = [], []
@@ -235,14 +243,16 @@ def compare_check(check_id: int, db: Session = Depends(get_db)):
             strength_differs=r.status == "STRENGTH_DIFFERS",
             alert_no=pack.alert.alert_no if pack and pack.alert_status == "ALERT_MATCH" and pack.alert else None,
             expired=bool(pack and pack.expiry_status == "EXPIRED"),
+            notes=ln.notes,
         )
         out.append(CompareLineOut(line_id=r.line_id, pack_id=r.pack_id, status=r.status, name_score=r.name_score,
-                                  schedule_ur=s_ur, schedule_en=s_en))
+                                  reason=r.reason, schedule_ur=s_ur, schedule_en=s_en))
         summary_lines.append((ln.drug_text, s_ur, s_en))
     urdu_summary, english_summary = schedule_ur.summaries(result.overall, summary_lines)
     response = CompareOut(
         results=out,
-        extra_packs=[ExtraPackOut(pack_id=i, status="NOT_ON_PRESCRIPTION") for i in result.extra_pack_ids],
+        extra_packs=[ExtraPackOut(pack_id=i, status="NOT_ON_PRESCRIPTION", reason=cmp.extra_pack_reason(pack_ins[i]))
+                     for i in result.extra_pack_ids],
         overall=result.overall, urdu_summary=urdu_summary, english_summary=english_summary,
     )
     check.overall, check.urdu_summary = result.overall, urdu_summary

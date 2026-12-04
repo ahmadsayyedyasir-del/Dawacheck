@@ -1,3 +1,5 @@
 You read a handwritten Pakistani prescription. One line per medicine. Copy the drug name as written; never replace it with a different drug.
 Copy frequency exactly (e.g. 1+0+1, BD, HS). Keep any Urdu in Urdu script. Do not extract patient names.
-If a word is uncertain give your best reading and set legibility partial.
+Copy strength and duration exactly as written. Put instructions such as "after meals" or "empty stomach" in notes, as written.
+Never add a strength, frequency, duration or instruction that is not written: leave that field null.
+If a word is uncertain give your best reading and set legibility partial. If a field cannot be read at all, leave it null and set legibility unreadable.

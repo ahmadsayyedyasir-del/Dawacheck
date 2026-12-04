@@ -55,6 +55,19 @@ export const confirmPrescription = (checkId, lines) =>
 
 export const compareCheck = (checkId) => request(`/checks/${checkId}/compare`, { method: "POST" });
 
+// Reads DRAP's official recall RSS feed (through the backend) and lists notices not saved yet. Writes nothing.
+export const getDrapUpdates = () => request("/alerts/drap-updates");
+
+export const deleteAlert = (id) => request(`/alerts/${id}`, { method: "DELETE" });
+
+// alerts: [{ alert_no, product_name, classification, reason, source_url, verified_on, batch_nos, ... }]
+export const importAlerts = (alerts) =>
+  request("/alerts/import", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ alerts }),
+  });
+
 export const addAlert = (alert) =>
   request("/alerts", {
     method: "POST",

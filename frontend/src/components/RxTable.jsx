@@ -5,6 +5,7 @@ const COLUMNS = [
   ["strength", "Strength"],
   ["frequency_raw", "How often"],
   ["duration_raw", "How long"],
+  ["notes", "Instructions (e.g. after meals)"],
 ];
 
 export const isUnsure = (line) => line.confidence < 0.7 || line.legibility !== "clear";
@@ -50,7 +51,9 @@ export default function RxTable({ lines, original, onChange, disabled }) {
                 </label>
               ))}
             </div>
-            {ln.notes && <p className="mt-2 text-sm text-ink-soft">Note on the prescription: {ln.notes}</p>}
+            <p className="mt-2 text-xs text-ink-soft">
+              Copy what the doctor wrote. Leave a box empty if it is not written: we never fill it in for you.
+            </p>
           </li>
         );
       })}

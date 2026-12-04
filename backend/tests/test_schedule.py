@@ -87,3 +87,52 @@ def test_b1_duration_with_fixed_frequency(dur, expected):
     ur, en = line_schedule("1+0+1", dur)
     assert ur == base_ur + "، " + expected[0]
     assert en == base_en + ", " + expected[1]
+
+
+# ---- other common spellings, four doses a day, durations and instructions (fixed tables) ----
+
+from app.services.schedule_ur import instructions  # noqa: E402
+
+
+@pytest.mark.parametrize("raw, same_as", [("BID", "BD"), ("t.i.d.", "TDS"), ("QDS", "QID"), ("qd", "OD")])
+def test_frequency_aliases(raw, same_as):
+    assert frequency(raw) == frequency(same_as)
+
+
+def test_four_slots():
+    assert frequency("1+1+1+1") == ("صبح ایک، دوپہر ایک، شام ایک، رات ایک",
+                                     "Morning: 1, Noon: 1, Evening: 1, Night: 1")
+
+
+@pytest.mark.parametrize("raw, en", [
+    ("x 5d", "for 5 days"), ("for 2 weeks", "for 2 weeks"), ("5/7", "for 5 days"), ("2/52", "for 2 weeks"),
+    ("1 mo", "for 1 month"), ("10 Days.", "for 10 days"),
+])
+def test_more_durations(raw, en):
+    assert duration(raw)[1] == en
+
+
+@pytest.mark.parametrize("raw", ["0 days", "5", "5 / 9", "as needed"])
+def test_unparsed_durations_add_nothing(raw):
+    assert duration(raw) is None
+
+
+def test_instructions_fixed_table():
+    assert instructions("after meals") == ("کھانے کے بعد", "After meals")
+    assert instructions("A.C.") == ("کھانے سے پہلے", "Before meals")
+    assert instructions(None) is None and instructions("  ") is None
+
+
+def test_instructions_never_drop_or_translate_unknown_text():
+    ur, en = instructions("apply thinly")
+    assert ur == "" and en == "Note as written: apply thinly"
+    ur, en = instructions("with food and before sleep")  # only part is in the table
+    assert ur == "کھانے کے ساتھ" and "Note as written: with food and before sleep" in en
+    assert instructions("کھانے کے بعد")[0] == "کھانے کے بعد"  # the doctor's Urdu, kept as written
+    assert instructions("lilac")[0] == ""  # "ac" inside a word is not "before meals"
+
+
+def test_line_schedule_with_instructions():
+    ur, en = line_schedule("1+0+1", "5 days", notes="after meal")
+    assert ur == "صبح ایک، رات ایک، ۵ دن تک، کھانے کے بعد"
+    assert en == "Morning: 1, Night: 1, for 5 days, After meals"

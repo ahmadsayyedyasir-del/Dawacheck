@@ -1,5 +1,5 @@
 {
-  "_note": "DRAP alerts loaded when the alerts table is empty. Every entry was copied from its dra.gov.pk alert page (source_url). Classification 'recall' is used for alerts DRAP calls Adulterated (SPEC list has no 'adulterated'); the reason says so.",
+  "_note": "DRAP alerts synced into SQLite on every backend start (added or updated by alert_no + product_name; alerts added through the app are never removed). Every entry was copied by a person from its dra.gov.pk alert page (source_url) and checked on verified_on. Classification 'recall' is used for alerts DRAP calls Adulterated (SPEC list has no 'adulterated'); the reason says so. Alerts with several products have one entry per product. How to add a new alert: see README 'Updating DRAP alerts'.",
   "_template": {
     "alert_no": "string, DRAP alert number",
     "alert_date": "YYYY-MM-DD or null",
@@ -11,8 +11,16 @@
     "source_url": "string, link to the DRAP page",
     "batch_nos": [
       "string, batch numbers exactly as printed in the alert"
-    ]
+    ],
+    "verified_on": "YYYY-MM-DD, the day a person checked this entry against source_url"
   },
+  "_pending_review": [
+    {
+      "alert_no": "68",
+      "why": "Biowin 50mL Injection (veterinary): the last character of the batch number is corrupted on the DRAP page (shown as 'V2605' plus an unreadable character). Not saved until someone reads it from the DRAP PDF; we never guess a batch number.",
+      "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/68-recall-alert-substandard-biowin-50ml-injection-veterinary-manufactured-by-s-jg-fazal-ellahie-pvt-limited-karachi/"
+    }
+  ],
   "alerts": [
     {
       "alert_no": "59",
@@ -25,7 +33,8 @@
       "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/59-rapid-alert-spurious-falsified-drug-product-i-e-sandostatin-lar-20mg-injection-batch-380531/",
       "batch_nos": [
         "380531"
-      ]
+      ],
+      "verified_on": "2026-12-04"
     },
     {
       "alert_no": "53",
@@ -38,7 +47,8 @@
       "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/53-rapid-alert-spurious-falsified-hexaxim-vaccine-batch-x3h421va/",
       "batch_nos": [
         "X3H421VA"
-      ]
+      ],
+      "verified_on": "2026-12-04"
     },
     {
       "alert_no": "66",
@@ -51,7 +61,8 @@
       "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/66-recall-alert-substandard-tycin-d-ophthalmic-suspension-by-welmed-pharmaceutical-industries-pvt-ltd-swabi/",
       "batch_nos": [
         "809E"
-      ]
+      ],
+      "verified_on": "2026-12-04"
     },
     {
       "alert_no": "65",
@@ -65,7 +76,8 @@
       "batch_nos": [
         "8186",
         "8181"
-      ]
+      ],
+      "verified_on": "2026-12-04"
     },
     {
       "alert_no": "64",
@@ -78,7 +90,8 @@
       "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/64-rapid-alert-unregistered-advil-cold-sinus-caplets-and-epanutin-capsules/",
       "batch_nos": [
         "9G2E"
-      ]
+      ],
+      "verified_on": "2026-12-04"
     },
     {
       "alert_no": "64",
@@ -91,7 +104,8 @@
       "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/64-rapid-alert-unregistered-advil-cold-sinus-caplets-and-epanutin-capsules/",
       "batch_nos": [
         "NL1256"
-      ]
+      ],
+      "verified_on": "2026-12-04"
     },
     {
       "alert_no": "63",
@@ -104,7 +118,8 @@
       "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/63-recall-alert-dexatob-ear-drops-adulterated-and-alergocit-tablet-substandard/",
       "batch_nos": [
         "AS-208"
-      ]
+      ],
+      "verified_on": "2026-12-04"
     },
     {
       "alert_no": "62",
@@ -117,6 +132,110 @@
       "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/62-recall-alert-adulterated-lebterex-injection-50mg-10ml-by-bajwa-pharamceuticals-pvt-ltd-sheikhupura/",
       "batch_nos": [
         "BCL32"
+      ],
+      "verified_on": "2026-12-04"
+    },
+    {
+      "alert_no": "70",
+      "alert_date": "2026-12-04",
+      "product_name": "Otrivin Nasal Spray",
+      "generic_name": "xylometazoline hydrochloride",
+      "manufacturer": "Purported: Haleon CH SARL Nyon, Switzerland",
+      "classification": "unregistered",
+      "reason": "Unregistered: Central Drugs Laboratory, Karachi declared the drug product unregistered.",
+      "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/70-rapid-alert-unregistered-ortivin-nasal-spray-and-euthyrox-100ug-tablets/",
+      "verified_on": "2026-12-04",
+      "batch_nos": [
+        "JB3A"
+      ]
+    },
+    {
+      "alert_no": "70",
+      "alert_date": "2026-12-04",
+      "product_name": "Euthyrox 100ug Tablets",
+      "generic_name": "levothyroxine sodium",
+      "manufacturer": "Purported: Merck Healthcare KGaA, Darmstadt, Germany",
+      "classification": "unregistered",
+      "reason": "Unregistered: Central Drugs Laboratory, Karachi declared the drug product unregistered.",
+      "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/70-rapid-alert-unregistered-ortivin-nasal-spray-and-euthyrox-100ug-tablets/",
+      "verified_on": "2026-12-04",
+      "batch_nos": [
+        "G02RBQ"
+      ]
+    },
+    {
+      "alert_no": "69",
+      "alert_date": "2026-12-04",
+      "product_name": "Myteka 10mg Film Coated Tablet",
+      "generic_name": "montelukast sodium",
+      "manufacturer": "Hilton Pharma (Pvt) Ltd., Karachi",
+      "classification": "falsified",
+      "reason": "Spurious: DTL Punjab, Faisalabad found the product does not contain the active ingredient.",
+      "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/69-recall-alert-substandard-myteka-10mg-tablet-betawis-g-cream-promass-infusion-100ml/",
+      "verified_on": "2026-12-04",
+      "batch_nos": [
+        "155964"
+      ]
+    },
+    {
+      "alert_no": "69",
+      "alert_date": "2026-12-04",
+      "product_name": "Betawis-G Cream 15g",
+      "generic_name": "betamethasone dipropionate + gentamicin sulphate",
+      "manufacturer": "Caraway Pharmaceuticals, Rawat",
+      "classification": "recall",
+      "reason": "Adulterated: DTL Punjab, Rawalpindi identified undeclared prednisolone acetate in the product.",
+      "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/69-recall-alert-substandard-myteka-10mg-tablet-betawis-g-cream-promass-infusion-100ml/",
+      "verified_on": "2026-12-04",
+      "batch_nos": [
+        "26E050"
+      ]
+    },
+    {
+      "alert_no": "69",
+      "alert_date": "2026-12-04",
+      "product_name": "Promass Infusion 100mL",
+      "generic_name": "paracetamol",
+      "manufacturer": "Treat Pharmaceutical Industry (Pvt.) Ltd., Bannu",
+      "classification": "substandard",
+      "reason": "Substandard: DTL Punjab, Multan, on the basis of bacterial endotoxin test and visible particles.",
+      "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/69-recall-alert-substandard-myteka-10mg-tablet-betawis-g-cream-promass-infusion-100ml/",
+      "verified_on": "2026-12-04",
+      "batch_nos": [
+        "042"
+      ]
+    },
+    {
+      "alert_no": "67",
+      "alert_date": "2026-12-02",
+      "product_name": "Preva-28F Tablet",
+      "generic_name": "levonorgestrel + ethinyl estradiol + ferrous fumarate",
+      "manufacturer": "Aries Pharmaceuticals (Pvt) Ltd., Peshawar",
+      "classification": "substandard",
+      "reason": "Substandard: Central Drugs Laboratory, Karachi, on the basis of content uniformity test.",
+      "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/auto-draft-2/",
+      "verified_on": "2026-12-04",
+      "batch_nos": [
+        "8177",
+        "8182",
+        "8183",
+        "8184",
+        "8179",
+        "8178"
+      ]
+    },
+    {
+      "alert_no": "67",
+      "alert_date": "2026-12-02",
+      "product_name": "Ferris 100mg Injection",
+      "generic_name": "iron sucrose",
+      "manufacturer": "Hudson Pharma (Pvt) Ltd., Karachi",
+      "classification": "substandard",
+      "reason": "Substandard: Central Drugs Laboratory, Karachi, due to failure of pH test.",
+      "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/auto-draft-2/",
+      "verified_on": "2026-12-04",
+      "batch_nos": [
+        "26G04125M032"
       ]
     }
   ]

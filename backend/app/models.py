@@ -22,7 +22,12 @@ class Alert(Base):
     classification: Mapped[str] = mapped_column(String)
     reason: Mapped[str] = mapped_column(Text)
     source_url: Mapped[str] = mapped_column(String)
+    # When a person last checked this record against the DRAP page, and where the record came from:
+    # "seed" (backend/seed/alerts.json), "import" (scripts/import_alerts.py or POST /alerts/import) or "manual" (form).
+    verified_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    source: Mapped[str | None] = mapped_column(String, nullable=True, default="manual")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, default=utcnow, onupdate=utcnow)
     batches: Mapped[list["AlertBatch"]] = relationship(
         back_populates="alert", cascade="all, delete-orphan", order_by="AlertBatch.id"
     )
@@ -69,8 +74,10 @@ class Pack(Base):
     legibility: Mapped[str] = mapped_column(String)
     confidence: Mapped[float] = mapped_column(Float)
     alert_status: Mapped[str] = mapped_column(String)
-    alert_id: Mapped[int | None] = mapped_column(ForeignKey("alerts.id"), nullable=True)
+    alert_id: Mapped[int | None] = mapped_column(ForeignKey("alerts.id", ondelete="SET NULL"), nullable=True)
+    alert_note: Mapped[str | None] = mapped_column(Text, nullable=True)   # why Python gave that alert status
     expiry_status: Mapped[str] = mapped_column(String)
+    expiry_note: Mapped[str | None] = mapped_column(Text, nullable=True)  # why Python gave that expiry status
     raw_json: Mapped[dict] = mapped_column(JSON)
     alert: Mapped[Alert | None] = relationship()
 

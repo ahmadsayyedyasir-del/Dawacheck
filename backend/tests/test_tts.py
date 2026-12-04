@@ -39,7 +39,12 @@ def _fake_genai(monkeypatch, outcome, mime="audio/L16;codec=pcm;rate=24000"):
             part = NS(inline_data=NS(data=outcome, mime_type=mime))
             return NS(candidates=[NS(content=NS(parts=[part]))])
 
-    monkeypatch.setattr(tts.genai, "Client", lambda api_key: NS(models=Models()))
+    def client(api_key, http_options=None):
+        # speech_config only exists on the v1beta API (the SDK's default is v1): a real bug found in the live test
+        assert http_options is not None and http_options.api_version == "v1beta"
+        return NS(models=Models())
+
+    monkeypatch.setattr(tts.genai, "Client", client)
     return calls
 
 

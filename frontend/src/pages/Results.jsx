@@ -75,7 +75,9 @@ function CompareView({ check }) {
           <h2 className="mt-8 font-print text-xl font-bold">Packs not on the prescription</h2>
           <div className="mt-3 space-y-5">
             {compare.extra_packs.map((x) =>
-              packById[x.pack_id] ? <ResultCard key={x.pack_id} pack={packById[x.pack_id]} status={x.status} /> : null,
+              packById[x.pack_id] ? (
+                <ResultCard key={x.pack_id} pack={packById[x.pack_id]} status={x.status} reason={x.reason} />
+              ) : null,
             )}
           </div>
         </>

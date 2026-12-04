@@ -5,6 +5,9 @@ Full flow: checks -> packs (tests/fixtures/packs) -> prescription (tests/fixture
 Never prints the API key. Uses a temporary SQLite database for the API flow."""
 import logging
 import sys
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")  # Urdu text on a Windows console
 import tempfile
 import time
 from pathlib import Path
@@ -79,6 +82,8 @@ def full_flow(images: list[Path], mime: dict) -> bool:
                 for pk in r.json()["packs"]:
                     print(f"       pack {pk['id']} (image {pk['image_index']}): {pk['brand_name'] or pk['generic_name']} "
                           f"{pk['strength']} batch={pk['batch_no']} alert={pk['alert_status']} expiry={pk['expiry_status']}")
+                    print(f"         why alert:  {pk.get('alert_note')}")
+                    print(f"         why expiry: {pk.get('expiry_note')}")
 
                 if not rx:
                     print(f"  FAIL POST prescription               no image in {RX_FIXTURES}")
@@ -92,11 +97,12 @@ def full_flow(images: list[Path], mime: dict) -> bool:
                 if body["image_issue"] != "none" or not body["lines"]:
                     print(f"  FAIL prescription read: image_issue={body['image_issue']} lines={len(body['lines'])}")
                     return False
-                fields = ("drug_text", "strength", "frequency_raw", "duration_raw")
+                fields = ("drug_text", "strength", "frequency_raw", "duration_raw", "notes")
                 lines = [{"id": ln["id"], **{f: ln[f] for f in fields}} for ln in body["lines"]]
                 for ln in body["lines"]:
                     print(f"       line {ln['line_no']}: {ln['drug_text']} {ln['strength']} freq={ln['frequency_raw']} "
-                          f"dur={ln['duration_raw']} legibility={ln['legibility']} conf={ln['confidence']}")
+                          f"dur={ln['duration_raw']} notes={ln['notes']} legibility={ln['legibility']} "
+                          f"conf={ln['confidence']}")
 
                 t = time.monotonic()
                 r = c.put(f"/api/checks/{cid}/prescription", json={"lines": lines})
@@ -112,6 +118,8 @@ def full_flow(images: list[Path], mime: dict) -> bool:
                 for res in cmp["results"]:
                     print(f"       line {res['line_id']} {names.get(res['line_id'])}: {res['status']} "
                           f"(pack {res['pack_id']}, name_score {res['name_score']})")
+                    print(f"         why: {res.get('reason')}")
+                    print(f"         schedule: {res['schedule_ur']!r} / {res['schedule_en']!r}")
                 for x in cmp["extra_packs"]:
                     print(f"       pack {x['pack_id']}: {x['status']}")
                 print(f"       overall: {cmp['overall']}")

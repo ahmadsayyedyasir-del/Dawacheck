@@ -8,6 +8,8 @@ const HINTS = {
   gemini_setup: "Put a Gemini key from another Google project in backend/.env.",
   gemini_unreachable: "Check the internet connection, or turn on DEMO_CACHE=1 for saved answers.",
   bad_file: "Use JPEG, PNG or WebP photos under 5 MB.",
+  drap_unreachable: "The saved alerts still work offline. Try again when you are online.",
+  duplicate: "It is already in the list below.",
 };
 
 // Fixed wording for some errors, whatever detail the backend sent.
