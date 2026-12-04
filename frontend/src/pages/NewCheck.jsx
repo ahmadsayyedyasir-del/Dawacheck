@@ -61,7 +61,7 @@ export default function NewCheck({ onResults, onDraft }) {
           <div role="alert" className="mb-5 rounded-md border-l-4 border-amber bg-amber-wash px-4 py-3">
             <p className="font-semibold text-amber">Retake the photo: the batch or expiry is hard to read.</p>
             {retake.retake_advice && <p className="mt-1 text-sm">{retake.retake_advice}</p>}
-            <button type="button" onClick={() => onResults({ mode: "packs", ...retake })} className="mt-2 text-sm underline">
+            <button type="button" onClick={() => onResults({ mode: "packs", ...retake })} className="mt-2 py-2 text-sm underline">
               See what we could read
             </button>
           </div>

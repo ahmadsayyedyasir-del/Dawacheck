@@ -39,7 +39,7 @@ export default function Results({ result, onStartOver }) {
       <button
         type="button"
         onClick={onStartOver}
-        className="mt-8 rounded-md border-2 border-ink px-5 py-3 font-print text-lg font-bold"
+        className="mt-8 w-full rounded-md border-2 border-ink px-5 py-3 font-print text-lg font-bold sm:w-auto"
       >
         Check other medicines
       </button>

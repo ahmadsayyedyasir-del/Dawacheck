@@ -53,19 +53,19 @@ export default function UploadZone({ label, hint, max, files, onChange, disabled
               type="button"
               onClick={() => remove(i)}
               disabled={disabled}
-              className="absolute right-1 top-1 rounded bg-sheet/90 px-2 py-0.5 text-xs font-semibold text-ink shadow-sm"
+              className="absolute right-1 top-1 rounded bg-sheet/90 px-3 py-1.5 text-sm font-semibold text-ink shadow-sm"
             >
               Remove
             </button>
           </li>
         ))}
         {!full && (
-          <li>
+                    <li className="col-span-2 sm:col-span-1">
             <button
               type="button"
               onClick={() => input.current?.click()}
               disabled={disabled}
-              className="flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-ink/30 bg-sheet text-center text-sm text-ink hover:border-ink disabled:opacity-50"
+              className="flex min-h-[7rem] w-full flex-col sm:aspect-square items-center justify-center gap-1 rounded-md border-2 border-dashed border-ink/30 bg-sheet text-center text-sm text-ink hover:border-ink disabled:opacity-50"
             >
               <span aria-hidden="true" className="font-print text-3xl leading-none">+</span>
               {files.length === 0 ? "Take or add a photo" : "Add another"}
