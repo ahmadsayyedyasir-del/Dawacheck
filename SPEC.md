@@ -292,9 +292,9 @@ dawacheck/
 | Variable                  | Default                           | Meaning                                                                                                       |
 | ------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `GEMINI_API_KEY`        | *(empty)*                       | Gemini key. **Never print, log or return it.** `/health` reports only `gemini_key_set: true/false`. |
-| `GEMINI_MODEL`          | `gemini-3.8-flash`              | Extraction model. Verified in P2 with `client.models.list()`.                                         |
-| `GEMINI_FALLBACK_MODEL` | `gemini-3.7-flash` (in .env.example) | Used after repeated 429s. If empty, there is no fallback. Verified in P2 with `client.models.list()`.  |
-| `GEMINI_TTS_MODEL`      | *(empty)*                       | Speech model. If empty, `/speak` returns 501 with text. P5: `gemini-3.8-flash-tts` is available on our key and set in `backend/.env`. |
+| `GEMINI_MODEL`          | `gemini-3.6-flash` (in .env.example) | Extraction model. Verified with `client.models.list()`.                                         |
+| `GEMINI_FALLBACK_MODEL` | `gemini-3.5-flash`              | Used after repeated 429s. If empty, there is no fallback. Verified with `client.models.list()`.  |
+| `GEMINI_TTS_MODEL`      | `gemini-3.8-flash-tts`          | Speech model, available on our key (P5). If empty or failing, `/speak` returns 501 with text. |
 | `DATABASE_URL`          | `sqlite:///./data/dawacheck.db` | Relative to `backend/`. Changing it is enough to move to Postgres later.                                    |
 | `DEMO_CACHE`            | `0`                             | `1` = replay saved Gemini answers when the key exists.                                                      |
 | `GEMINI_TIMEOUT_S`      | `25`                            | Per-call timeout in seconds.                                                                                  |
@@ -659,7 +659,7 @@ All statuses:
 ### GET `/api/health` → 200
 
 ```json
-{ "db": "ok", "gemini_key_set": true, "model": "gemini-3.8-flash", "demo_cache": false }
+{ "db": "ok", "gemini_key_set": true, "model": "gemini-3.6-flash", "demo_cache": false }
 ```
 
 `db` is `"ok"` or `"error"`. The key itself is never returned.
@@ -763,7 +763,7 @@ Errors: 404, 422 (before compare), 501.
 
 ```json
 { "check_id": 1, "created_at": "2026-12-05T11:02:00Z", "status": "compared", "overall": "AMBER",
-  "model_id": "gemini-3.8-flash", "urdu_summary": "…",
+  "model_id": "gemini-3.6-flash", "urdu_summary": "…",
   "lines": [ ... ], "packs": [ ... ], "compare": { ...compare response... } }
 ```
 
@@ -902,8 +902,8 @@ Revnix gave **written permission** to build before the event (Plan A). Update th
 | backend/app/prompts/packs.txt, prescription.txt                                        | Before the event (P1) | Agreed prompt text                                                   |
 | P2 backend core (config, db, models, schemas, seed, matcher, expiry, Gemini client, extract_packs, demo cache, health/checks/alerts routers, tests) | Before the event (P2) | Pinned deps; Gemini mocked in tests |
 | P3 frontend core, P4 prescription + compare (extract_prescription, POST/PUT prescription, compare.py, schedule_ur.py, /compare, ConfirmRx, RxTable, full Results) | Before the event (P3, P4) | Gemini mocked in tests |
-| A1 DRAP alert form, A2 mobile layout, B1 extra rule tests, B2 verified DRAP seed (8 alerts) | Before the event (3–4 Dec) | Seed copied from the dra.gov.pk alert pages                          |
+| A2 mobile layout, B1 extra rule tests, B2 verified DRAP seed (8 alerts)                 | Before the event (3–4 Dec) | Seed copied from the dra.gov.pk alert pages                          |
 | P5: tts.py, /speak (501 fallback), AudioButton, README                                | Before the event (4 Dec) | Gemini mocked in tests                                               |
 | Test photos                                                                            |                       | Teammate-written prescriptions with fake names; no real patient data |
 
-AI tools used: **Claude Code** for planning and code, and **Gemini** at runtime. Model IDs verified in P2: `gemini-3.8-flash` (extraction), `gemini-3.7-flash` (fallback); `gemini-3.8-flash-tts` (speech, P5).
+AI tools used: **Claude Code** for planning and code, and **Gemini** at runtime. Model IDs: `gemini-3.6-flash` (extraction), `gemini-3.5-flash` (fallback), `gemini-3.8-flash-tts` (speech, P5).

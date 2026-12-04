@@ -67,8 +67,8 @@ You get a WAV file. If TTS isn't available, the request fails with **501** and t
 | Variable                | Default                         | Meaning                                                                         |
 | ----------------------- | ------------------------------- | ------------------------------------------------------------------------------- |
 | `GEMINI_API_KEY`        | *(empty)*                       | Your Gemini key. Never printed, logged or returned.                             |
-| `GEMINI_MODEL`          | `gemini-3.8-flash`              | Extraction model                                                                |
-| `GEMINI_FALLBACK_MODEL` | `gemini-3.7-flash`              | Used after repeated 429/503. If empty, there is no fallback.                    |
+| `GEMINI_MODEL`          | `gemini-3.6-flash`              | Extraction model                                                                |
+| `GEMINI_FALLBACK_MODEL` | `gemini-3.5-flash`              | Used after repeated 429/503. If empty, there is no fallback.                    |
 | `GEMINI_TTS_MODEL`      | `gemini-3.8-flash-tts`          | Speech model. If empty or failing, `/speak` returns 501 and the app shows text only. |
 | `DATABASE_URL`          | `sqlite:///./data/dawacheck.db` | Relative to `backend\`                                                          |
 | `DEMO_CACHE`            | `0`                             | `1` = replay saved Gemini answers (from `backend\data\cache\`) instead of calling Gemini |
@@ -79,7 +79,7 @@ Every successful Gemini answer is saved in `backend\data\cache\`. If Gemini fail
 
 ## DRAP alert sources
 
-The seed alerts (`backend/seed/alerts.json`) were copied from the Drug Regulatory Authority of Pakistan's alert pages. Results always link to the alert page. More alerts can be added on the **Alerts** page.
+The seed alerts (`backend/seed/alerts.json`) were copied from the Drug Regulatory Authority of Pakistan's alert pages. Results always link to the alert page.
 
 | Alert | Product                                      | Type         | Source                                                                                                                                                                                  |
 | ----- | -------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -97,8 +97,8 @@ All DRAP alerts: <https://www.dra.gov.pk/category/safety_info/product_recalls>
 
 - **Claude Code** for planning and writing code.
 - **Gemini** at runtime, through the `google-genai` SDK:
-  - `gemini-3.8-flash`: reads pack and prescription photos into JSON, which Pydantic validates
-  - `gemini-3.7-flash`: fallback when the main model is busy
+  - `gemini-3.6-flash`: reads pack and prescription photos into JSON, which Pydantic validates
+  - `gemini-3.5-flash`: fallback when the main model is busy
   - `gemini-3.8-flash-tts`: speaks the Urdu schedule (voice `Kore`)
 
 ## Built before the event / built at the event
@@ -111,7 +111,7 @@ Revnix gave **written permission** to build before the event.
 | SPEC.md, folder skeleton, requirements, `.env.example`, prompts (P1)                                                  | Before the event (3 Dec)     |
 | P2 backend core: config, database, matcher, expiry, Gemini client, pack extraction, demo cache, routers, tests         | Before the event (3 Dec)     |
 | P3 frontend core and P4 prescription + compare + Urdu schedule                                                        | Before the event (3 Dec)     |
-| DRAP alert form, mobile layout, extra rule tests, verified DRAP seed alerts                                           | Before the event (3–4 Dec)   |
+| Mobile layout, extra rule tests, verified DRAP seed alerts                                                            | Before the event (3–4 Dec)   |
 | P5: Urdu text-to-speech (`/speak`, AudioButton) and this README                                                       | Before the event (4 Dec)     |
 | Test photos                                                                                                           | Teammate-written prescriptions with fake names; no real patient data |
 
