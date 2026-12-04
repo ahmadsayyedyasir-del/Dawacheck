@@ -294,7 +294,7 @@ dawacheck/
 | `GEMINI_API_KEY`        | *(empty)*                       | Gemini key. **Never print, log or return it.** `/health` reports only `gemini_key_set: true/false`. |
 | `GEMINI_MODEL`          | `gemini-3.8-flash`              | Extraction model. Verified in P2 with `client.models.list()`.                                         |
 | `GEMINI_FALLBACK_MODEL` | `gemini-3.7-flash` (in .env.example) | Used after repeated 429s. If empty, there is no fallback. Verified in P2 with `client.models.list()`.  |
-| `GEMINI_TTS_MODEL`      | *(empty)*                       | Speech model. If empty, `/speak` returns 501 with text. P2 check: no TTS model is available on our key, so it stays empty and `/speak` returns 501 + text. |
+| `GEMINI_TTS_MODEL`      | *(empty)*                       | Speech model. If empty, `/speak` returns 501 with text. P5: `gemini-3.8-flash-tts` is available on our key and set in `backend/.env`. |
 | `DATABASE_URL`          | `sqlite:///./data/dawacheck.db` | Relative to `backend/`. Changing it is enough to move to Postgres later.                                    |
 | `DEMO_CACHE`            | `0`                             | `1` = replay saved Gemini answers when the key exists.                                                      |
 | `GEMINI_TIMEOUT_S`      | `25`                            | Per-call timeout in seconds.                                                                                  |
@@ -383,7 +383,7 @@ Engine settings:
 | edited                                                    | Boolean                 | true if the user changed any editable field                    |
 | raw_json                                                  | JSON                    | the validated RxLine as Gemini returned it                     |
 
-**Seed:** if the `alerts` table is empty on startup, load `seed/alerts.json`. Each alert becomes one `alerts` row, and each entry in `batch_nos` becomes an `alert_batches` row with `batch_norm`. The 2 current sample alerts (59 Sandostatin LAR 20mg / 380531, and 53 Hexaxim / X3H421VA, both falsified) are **unverified** and must be checked against the DRAP page before the demo.
+**Seed:** if the `alerts` table is empty on startup, load `seed/alerts.json`. Each alert becomes one `alerts` row, and each entry in `batch_nos` becomes an `alert_batches` row with `batch_norm`. The seed holds 8 alerts (59, 53, 62–66), each copied from its dra.gov.pk page (B2).
 
 ---
 
@@ -456,8 +456,10 @@ Every call stores `model_id` and `latency_ms` on the check.
 ### 7.6 Text-to-speech (`tts.py`)
 
 - Call `generate_content(model=GEMINI_TTS_MODEL, contents=text, config=GenerateContentConfig(response_modalities=["AUDIO"], speech_config=<prebuilt voice from the speech-generation docs>))`.
-- The returned PCM is wrapped into WAV with the stdlib `wave` module. Expect mono, 16-bit, 24 kHz, but **confirm the sample rate in the docs in P5**.
-- The text spoken is `checks.urdu_summary`.
+- Voice: prebuilt **`Kore`**. One call, limited by `GEMINI_TIMEOUT_S`.
+- The returned PCM is wrapped into WAV with the stdlib `wave` module: mono, 16-bit, 24 kHz (speech-generation docs). The rate is read from the audio part's `mime_type` (`audio/L16;codec=pcm;rate=24000`), with 24000 when it isn't given.
+- **What is spoken:** only the Urdu schedule, built from `compare_json`: "<drug_text>: <schedule_ur>" per line, e.g. "Panadol: صبح ایک، رات ایک". `drug_text` is the name the user confirmed (URLs removed; "دوا ۱" if empty). From `schedule_ur` (which carries its Urdu warnings), English, status codes, Latin alert numbers and URLs are removed. No English summary line is spoken.
+- **Cache:** key `sha256("tts" + model + voice + text)`, audio in `data/cache/<key>.wav` with metadata in `<key>.json`. Same rules as 7.5: always written after success, read first when `DEMO_CACHE=1`, replayed when Gemini fails.
 - On any failure, including an empty `GEMINI_TTS_MODEL`, return **501** with the text, and the screen keeps the Urdu text.
 
 ---
@@ -827,7 +829,7 @@ Not built unless the team asks for it (section 12).
   - the expiry status
 - When `has_2d_barcode` is true, the card shows the hint **"Also scan in Mehfooz Dawa"** (decision 11).
 - The Urdu schedule is shown `dir="rtl"`, with the English line under it.
-- AudioButton: plays the WAV, or keeps the text and shows "Audio not available" on 501.
+- AudioButton: plays the WAV. On 501 (or any failure) the button is hidden and a small grey note says "Audio not available" (no red error banner); the Urdu text stays.
 - The Disclaimer appears in English and Urdu.
 - A **"cached"** badge shows when `cached=true`.
 
@@ -875,7 +877,7 @@ Rules for every test:
 | **P2** Backend core                       | config, db, models, schemas, seed loading, matcher, expiry, gemini_client + extract_packs, demo_cache, routers: health, checks (create, packs, get), alerts. Verify model names and SDK signatures; pin deps.                                                                                            | `pytest -q tests/test_matcher.py tests/test_expiry.py tests/test_api.py` (Gemini mocked) | Those tests pass and `/docs` works                     | Done        |
 | **P3** Frontend core                      | Vite + Tailwind app, api.js, App, NewCheck (medicines), Results (pack cards), Alerts, UploadZone, ResultCard, StatusBadge, Disclaimer                                                                                                                                                                    | `npm run build`                                                                          | Uploading packs shows cards                              | Not started |
 | **P4** Prescription + compare             | extract_prescription, POST/PUT prescription, compare.py, schedule_ur.py, /compare, ConfirmRx + RxTable, full Results                                                                                                                                                                                     | `pytest -q tests/test_compare.py tests/test_schedule.py`                                 | The full flow works end to end                           | Built (mocked tests + build; not yet run with real Gemini) |
-| **P5** Audio + README                     | tts.py, /speak with 501 fallback, AudioButton. README: Windows 11 setup and run commands, env vars, AI tools used (Claude Code, Gemini model IDs), built before vs at the event, DRAP source links, disclaimer                                                                                           | one `Invoke-WebRequest` to `/speak`                                                    | WAV plays, or 501 with text and the text stays on screen | Not started |
+| **P5** Audio + README                     | tts.py, /speak with 501 fallback, AudioButton. README: Windows 11 setup and run commands, env vars, AI tools used (Claude Code, Gemini model IDs), built before vs at the event, DRAP source links, disclaimer                                                                                           | one `Invoke-WebRequest` to `/speak`                                                    | WAV plays, or 501 with text and the text stays on screen | Done |
 | **P6** Stretch (only if the team says so) | `POST /checks/{id}/ask` (text or audio) with function calling: `lookup_alerts(batch_no, brand)` and `check_expiry(exp_raw)`, wired to the existing Python functions. Answers in Urdu (Arabic script) only, cite the alert number, never say "safe". If the output contains Devanagari, retry once. | manual                                                                                     | Urdu answer cites the alert number                       | Not planned |
 
 Working rules:
@@ -896,11 +898,12 @@ Revnix gave **written permission** to build before the event (Plan A). Update th
 | docs/visual_workflows/01–13 + README                                                  | Before the event      | Workflow infographics                                                |
 | SPEC.md                                                                                | Before the event (P1) | This file                                                            |
 | Folder tree with empty modules, requirements.txt, .env.example, .gitignore, pytest.ini | Before the event (P1) | Skeleton only, no logic                                              |
-| backend/seed/alerts.json                                                               | Before the event (P1) | 2 unverified sample DRAP alerts (59, 53)                             |
+| backend/seed/alerts.json                                                               | Before the event (P1) | 2 sample DRAP alerts (59, 53); verified and extended in B2           |
 | backend/app/prompts/packs.txt, prescription.txt                                        | Before the event (P1) | Agreed prompt text                                                   |
 | P2 backend core (config, db, models, schemas, seed, matcher, expiry, Gemini client, extract_packs, demo cache, health/checks/alerts routers, tests) | Before the event (P2) | Pinned deps; Gemini mocked in tests |
 | P3 frontend core, P4 prescription + compare (extract_prescription, POST/PUT prescription, compare.py, schedule_ur.py, /compare, ConfirmRx, RxTable, full Results) | Before the event (P3, P4) | Gemini mocked in tests |
-| P5 code                                                                               | Not built yet         | Record "before" or "at the event" as it lands                        |
+| A1 DRAP alert form, A2 mobile layout, B1 extra rule tests, B2 verified DRAP seed (8 alerts) | Before the event (3–4 Dec) | Seed copied from the dra.gov.pk alert pages                          |
+| P5: tts.py, /speak (501 fallback), AudioButton, README                                | Before the event (4 Dec) | Gemini mocked in tests                                               |
 | Test photos                                                                            |                       | Teammate-written prescriptions with fake names; no real patient data |
 
-AI tools used: **Claude Code** for planning and code, and **Gemini** at runtime. Model IDs verified in P2: `gemini-3.8-flash` (extraction), `gemini-3.7-flash` (fallback); no TTS model on our key.
+AI tools used: **Claude Code** for planning and code, and **Gemini** at runtime. Model IDs verified in P2: `gemini-3.8-flash` (extraction), `gemini-3.7-flash` (fallback); `gemini-3.8-flash-tts` (speech, P5).
