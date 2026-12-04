@@ -125,3 +125,39 @@ def test_pack_alert_and_expiry_count_in_overall():
 ])
 def test_b1_strength_unit_conversion(a, b, expected):
     assert strength_compare(a, b) == expected
+
+
+# ---- every result explains itself ----
+
+def test_reasons_explain_the_decision():
+    r = compare([line(1), line(2, drug_text="Brufen", strength="400mg"), line(3, drug_text="Zyrtec", strength="10mg")],
+                [pack(1), pack(2, brand="Brufen", generic="ibuprofen", strength="200mg"),
+                 pack(3, brand="Panadol", generic="paracetamol", strength="500mg")])
+    by_line = {x.line_id: x for x in r.results}
+    assert by_line[1].status == "MATCHES_READING" and "625mg = 625mg" in by_line[1].reason
+    assert by_line[2].status == "STRENGTH_DIFFERS" and "prescription 400mg, pack 200mg" in by_line[2].reason
+    assert by_line[3].status == "NOT_FOUND_IN_PACKS" and "best was" in by_line[3].reason
+
+
+def test_reason_for_generic_substitute_and_unreadable_line():
+    r = compare([line(1, drug_text="amoxicillin clavulanate")], [pack(1, brand="Amoclan")])
+    assert r.results[0].status == "SAME_GENERIC_DIFFERENT_BRAND" and "Amoclan" in r.results[0].reason
+    r = compare([line(1, legibility="unreadable")], [pack(1)])
+    assert r.results[0].status == "CHECK_WITH_PHARMACIST" and "unreadable" in r.results[0].reason
+    r = compare([line(1)], [])
+    assert r.results[0].reason == "No pack photo was added."
+
+
+@pytest.mark.parametrize("a, b, expected", [
+    ("2.5mg/5ml", "2.5 mg / 5 ml", "SAME"),
+    ("2.5mg/5ml", "0.5mg/ml", "SAME"),
+    ("125mg/5ml", "250mg/5ml", "DIFFERS"),
+    ("2.5mg/5ml", "2.5mg", "UNCLEAR"),      # volume missing on one side: never guessed
+    ("500/125mg", "500/125mg", "SAME"),     # tablet combinations still compared as text
+])
+def test_liquid_concentrations(a, b, expected):
+    assert strength_compare(a, b) == expected
+
+
+def test_hydrochloride_suffix_ignored_in_names():
+    assert name_norm("Levocetirizine 2HCl") == name_norm("Syp Levocetirizine 2.5mg/5ml") == "levocetirizine"

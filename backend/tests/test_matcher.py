@@ -56,3 +56,25 @@ def test_b1_lot_prefix_exact_match(seeded):
 
 def test_b1_bno_prefix_confusable_possible_match(seeded):
     assert alert_status("b.no 38O531", 0.9, "Sandostatin LAR", seeded) == ("POSSIBLE_MATCH", 1)
+
+
+# ---- printed batch labels and explanations ----
+
+from app.services.matcher import check_batch  # noqa: E402
+
+
+@pytest.mark.parametrize("raw, norm", [
+    ("B. No 380531", "380531"), ("Batch No.: LS032", "LS032"), ("BATCH NUMBER 294", "294"), ("Batch # 294", "294"),
+    ("B/N AS-208", "AS208"), ("Lot No. 12", "12"), ("BCL32", "BCL32"), ("B.No.BCL32", "BCL32"), ("  ", None),
+])
+def test_batch_labels(raw, norm):
+    assert batch_norm(raw) == norm  # a bare leading B is part of the batch (alert 62: BCL32)
+
+
+def test_check_batch_explains_every_status(seeded):
+    assert "exactly" in check_batch("380531", 0.9, None, seeded).note
+    assert "look-alike" in check_batch("38O531", 0.9, None, seeded).note
+    no = check_batch("999999", 0.9, "Panadol", seeded)
+    assert no.status == "NO_ALERT_FOUND" and "does not mean the medicine is safe" in no.note
+    assert "low confidence" in check_batch("380531", 0.3, None, seeded).note
+    assert "No batch number" in check_batch(None, 0.9, None, seeded).note
