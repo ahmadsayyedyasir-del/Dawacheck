@@ -1,40 +1,71 @@
-// Every status the backend can send, in plain words, coloured RED / AMBER / GREY only.
+import { useLang } from "../i18n/lang.jsx";
+
+// Every status the backend can send, coloured RED / AMBER / GREY only. The words live in i18n/strings.js.
 // There is no green and no all-clear verdict (SPEC safety rule 1).
-const STATUS = {
-  ALERT_MATCH: ["red", "Batch is in a DRAP alert"],
-  POSSIBLE_MATCH: ["amber", "Batch looks like an alert batch"],
-  NO_ALERT_FOUND: ["grey", "No DRAP alert found"],
-  UNREADABLE: ["amber", "Batch not readable"],
-  EXPIRED: ["red", "Expired"],
-  EXPIRES_SOON: ["amber", "Expires within 90 days"],
-  OK: ["grey", "Not expired"],
-  UNKNOWN: ["amber", "Expiry not readable"],
-  MATCHES_READING: ["grey", "Matches the prescription reading"],
-  SAME_GENERIC_DIFFERENT_BRAND: ["amber", "Same medicine, different brand"],
-  STRENGTH_DIFFERS: ["red", "Strength differs"],
-  CHECK_WITH_PHARMACIST: ["amber", "Check with a pharmacist"],
-  NOT_FOUND_IN_PACKS: ["amber", "Not found in the packs"],
-  NOT_ON_PRESCRIPTION: ["amber", "Not on the prescription"],
-  RED: ["red", "Problem found"],
-  AMBER: ["amber", "Needs checking"],
-  GREY: ["grey", "No problems found in what we could read"],
+const STATUS_TONE = {
+  ALERT_MATCH: "red",
+  POSSIBLE_MATCH: "amber",
+  NO_ALERT_FOUND: "grey",
+  UNREADABLE: "amber",
+  EXPIRED: "red",
+  EXPIRES_SOON: "amber",
+  OK: "grey",
+  UNKNOWN: "amber", // SPEC 8.8 decision: an unread expiry is never grey
+  MATCHES_READING: "grey",
+  SAME_GENERIC_DIFFERENT_BRAND: "amber",
+  STRENGTH_DIFFERS: "red",
+  CHECK_WITH_PHARMACIST: "amber",
+  NOT_FOUND_IN_PACKS: "amber",
+  NOT_ON_PRESCRIPTION: "amber",
+  RED: "red",
+  AMBER: "amber",
+  GREY: "grey",
 };
 
-const TONE = {
-  red: "bg-red text-sheet",
-  amber: "bg-amber-wash text-amber ring-1 ring-inset ring-amber/40",
-  grey: "bg-grey-wash text-grey",
+export const TONE = {
+  red: "border-red/40 bg-red-wash text-red",
+  amber: "border-amber/50 bg-amber-wash text-amber-ink",
+  grey: "border-grey/30 bg-grey-wash text-grey",
+};
+export const INK = { red: "text-red", amber: "text-amber-ink", grey: "text-grey" };
+
+// The thick bar at the start of a result slip (use with border-s-[6px]); it moves to the right in Urdu.
+// Full class names written out, so Tailwind finds them.
+export const BAR = {
+  red: "border-l-red rtl:border-l-border rtl:border-r-red",
+  amber: "border-l-amber rtl:border-l-border rtl:border-r-amber",
+  grey: "border-l-grey rtl:border-l-border rtl:border-r-grey",
 };
 
 export function toneOf(status) {
-  return (STATUS[status] || ["amber"])[0];
+  return STATUS_TONE[status] || "amber";
+}
+
+// The most serious tone among several statuses (red > amber > grey). Unknown statuses count as amber.
+export function worstTone(statuses) {
+  const tones = statuses.filter(Boolean).map(toneOf);
+  if (tones.includes("red")) return "red";
+  if (tones.includes("amber")) return "amber";
+  return "grey";
+}
+
+// Colour is never the only signal: each tone also has its own shape (square, diamond, circle).
+export function ToneMark({ tone, className = "size-2.5" }) {
+  const shape = {
+    red: "bg-red",
+    amber: "bg-amber rotate-45 scale-90",
+    grey: "bg-grey rounded-full",
+  }[tone];
+  return <span aria-hidden="true" className={`inline-block shrink-0 ${shape} ${className}`} />;
 }
 
 export default function StatusBadge({ status }) {
-  const [tone, label] = STATUS[status] || ["amber", status];
+  const { t } = useLang();
+  const tone = toneOf(status);
+  const label = STATUS_TONE[status] ? t(`status.${status}`) : status;
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded px-2 py-1 text-sm font-semibold ${TONE[tone]}`}>
-      <span aria-hidden="true">{tone === "red" ? "!" : tone === "amber" ? "?" : "–"}</span>
+    <span className={`inline-flex items-center gap-2 rounded-md border px-2.5 py-1 text-sm font-semibold ${TONE[tone]}`}>
+      <ToneMark tone={tone} className="size-2" />
       {label}
     </span>
   );
