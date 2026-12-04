@@ -1,0 +1,320 @@
+{
+  "_note": "Each entry was read on the page in 'source' (GSK Pakistan product table, or a dawaai.pk generic page listing the brand). Not medical advice.",
+  "entries": [
+    {
+      "brand": "Calpol",
+      "generic": "paracetamol",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Amoxil",
+      "generic": "amoxicillin",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Augmentin",
+      "generic": "amoxicillin + clavulanic acid",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Ampiclox",
+      "generic": "ampicillin + cloxacillin",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Atarax",
+      "generic": "hydroxyzine",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Capoten",
+      "generic": "captopril",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Ceporex",
+      "generic": "cephalexin",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Duricef",
+      "generic": "cefadroxil",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Fortum",
+      "generic": "ceftazidime",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Keppra",
+      "generic": "levetiracetam",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Lamictal",
+      "generic": "lamotrigine",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Lanoxin",
+      "generic": "digoxin",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Maxolon",
+      "generic": "metoclopramide",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Penbritin",
+      "generic": "ampicillin",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Piriton",
+      "generic": "chlorpheniramine",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Requip",
+      "generic": "ropinirole",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Septran",
+      "generic": "trimethoprim + sulfamethoxazole",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Seroxat",
+      "generic": "paroxetine",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Traxon",
+      "generic": "ceftriaxone",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Velosef",
+      "generic": "cephradine",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Xyzal",
+      "generic": "levocetirizine",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Zentel",
+      "generic": "albendazole",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Zinacef",
+      "generic": "cefuroxime",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Zolanix",
+      "generic": "fluconazole",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Zyloric",
+      "generic": "allopurinol",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Zyrtec",
+      "generic": "cetirizine",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Ventolin",
+      "generic": "salbutamol",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Bactroban",
+      "generic": "mupirocin",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Avodart",
+      "generic": "dutasteride",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Seretide",
+      "generic": "fluticasone propionate + salmeterol",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Fixval",
+      "generic": "cefixime",
+      "source": "https://pk.gsk.com/en-pk/products/products-a-z/"
+    },
+    {
+      "brand": "Panadol",
+      "generic": "paracetamol",
+      "source": "https://dawaai.pk/generic/paracetamol"
+    },
+    {
+      "brand": "Risek",
+      "generic": "omeprazole",
+      "source": "https://dawaai.pk/generic/omeprazole"
+    },
+    {
+      "brand": "Losec",
+      "generic": "omeprazole",
+      "source": "https://dawaai.pk/generic/omeprazole"
+    },
+    {
+      "brand": "Flagyl",
+      "generic": "metronidazole",
+      "source": "https://dawaai.pk/generic/metronidazole"
+    },
+    {
+      "brand": "Voltral",
+      "generic": "diclofenac sodium",
+      "source": "https://dawaai.pk/generic/diclofenac-sodium"
+    },
+    {
+      "brand": "Norvasc",
+      "generic": "amlodipine",
+      "source": "https://dawaai.pk/generic/amlodipine"
+    },
+    {
+      "brand": "Lipitor",
+      "generic": "atorvastatin",
+      "source": "https://dawaai.pk/generic/atorvastatin"
+    },
+    {
+      "brand": "Amaryl",
+      "generic": "glimepiride",
+      "source": "https://dawaai.pk/generic/glimepiride"
+    },
+    {
+      "brand": "Monocor",
+      "generic": "bisoprolol",
+      "source": "https://dawaai.pk/generic/bisoprolol"
+    },
+    {
+      "brand": "Disprin",
+      "generic": "aspirin",
+      "source": "https://dawaai.pk/generic/aspirin"
+    },
+    {
+      "brand": "Ascard",
+      "generic": "aspirin",
+      "source": "https://dawaai.pk/generic/aspirin"
+    },
+    {
+      "brand": "Zetro",
+      "generic": "azithromycin",
+      "source": "https://dawaai.pk/generic/azithromycin"
+    },
+    {
+      "brand": "Ciproxin",
+      "generic": "ciprofloxacin",
+      "source": "https://dawaai.pk/generic/ciprofloxacin"
+    },
+    {
+      "brand": "Rocephin",
+      "generic": "ceftriaxone",
+      "source": "https://dawaai.pk/generic/ceftriaxone"
+    },
+    {
+      "brand": "Valium",
+      "generic": "diazepam",
+      "source": "https://dawaai.pk/generic/diazepam"
+    },
+    {
+      "brand": "Xanax",
+      "generic": "alprazolam",
+      "source": "https://dawaai.pk/generic/alprazolam"
+    },
+    {
+      "brand": "Tramal",
+      "generic": "tramadol",
+      "source": "https://dawaai.pk/generic/tramadol"
+    },
+    {
+      "brand": "Singulair",
+      "generic": "montelukast",
+      "source": "https://dawaai.pk/generic/montelukast"
+    },
+    {
+      "brand": "Protium",
+      "generic": "pantoprazole",
+      "source": "https://dawaai.pk/generic/pantoprazole"
+    },
+    {
+      "brand": "Pepcidine",
+      "generic": "famotidine",
+      "source": "https://dawaai.pk/generic/famotidine"
+    },
+    {
+      "brand": "Softin",
+      "generic": "loratadine",
+      "source": "https://dawaai.pk/generic/loratadine"
+    },
+    {
+      "brand": "Deltacortril",
+      "generic": "prednisolone",
+      "source": "https://dawaai.pk/generic/prednisolone"
+    },
+    {
+      "brand": "Thyronorm",
+      "generic": "levothyroxine",
+      "source": "https://dawaai.pk/generic/levothyroxine"
+    },
+    {
+      "brand": "Apranax",
+      "generic": "naproxen",
+      "source": "https://dawaai.pk/generic/naproxen"
+    },
+    {
+      "brand": "Anaprox",
+      "generic": "naproxen",
+      "source": "https://dawaai.pk/generic/naproxen"
+    },
+    {
+      "brand": "Ospamox",
+      "generic": "amoxicillin",
+      "source": "https://dawaai.pk/generic/amoxicillin"
+    },
+    {
+      "brand": "Werimox",
+      "generic": "amoxicillin",
+      "source": "https://dawaai.pk/generic/amoxicillin"
+    },
+    {
+      "brand": "Cefspan",
+      "generic": "cefixime",
+      "source": "https://dawaai.pk/generic/cefixime"
+    },
+    {
+      "brand": "Peptinil",
+      "generic": "ranitidine",
+      "source": "https://dawaai.pk/generic/ranitidine"
+    },
+    {
+      "brand": "Diastop",
+      "generic": "loperamide",
+      "source": "https://dawaai.pk/generic/loperamide"
+    },
+    {
+      "brand": "Dylac",
+      "generic": "ketorolac",
+      "source": "https://dawaai.pk/generic/ketorolac"
+    },
+    {
+      "brand": "Aerolin",
+      "generic": "salbutamol",
+      "source": "https://dawaai.pk/generic/salbutamol"
+    }
+  ]
+}
