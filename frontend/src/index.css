@@ -1,52 +1,200 @@
 @import "tailwindcss";
 
-/* System fonts only, so the demo works with no internet. */
+/* Fonts are served from /public/fonts so the demo works with no internet (SIL Open Font License).
+   If a file is missing, the next font in the stack is used. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Noto Nastaliq Urdu";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/noto-nastaliq-urdu-arabic.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011,
+    U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-mono-latin-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 600 700;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-mono-latin-600.woff2") format("woff2");
+}
+
+/* "Pharmacy Slip" theme. Tailwind's default palette is removed, so no other colour (and no green) can be used. */
 @theme {
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-print: "Bahnschrift", "DIN Alternate", "Arial Narrow", sans-serif;
-  --font-urdu: "Noto Nastaliq Urdu", "Urdu Typesetting", "Jameel Noori Nastaleeq", serif;
+  --color-*: initial;
+  --color-white: #ffffff;
 
-  --color-paper: #f3f5f4;
-  --color-sheet: #ffffff;
-  --color-ink: #1c2a35;
-  --color-ink-soft: #52606b;
-  --color-rule: #d3d9dc;
-  --color-foil: #e4e8ea;
+  --color-bg: #f7f4ee;
+  --color-card: #ffffff;
+  --color-border: #e4ded2;
+  --color-text: #1c2b2d;
+  --color-muted: #5e6b6c;
 
-  --color-red: #b3261e;
-  --color-red-wash: #fbe9e7;
-  --color-amber: #9a5800;
-  --color-amber-wash: #fff2dc;
-  --color-grey: #56616b;
-  --color-grey-wash: #e9ecee;
+  --color-primary: #0f5257;
+  --color-primary-hover: #0a3540;
+  --color-link: #168d9d;
+  --color-soft: #d5f4f2;
+  --color-scan: #0a1f24; /* the dark scan panel */
+  --color-scan-line: #1d3a40;
+
+  /* Status colours: only for RED / AMBER / GREY results. */
+  --color-red: #c62828;
+  --color-red-wash: #fbeceb;
+  --color-amber: #b7791f;
+  --color-amber-ink: #8a5a14; /* amber text on light backgrounds: #B7791F alone is too faint to read */
+  --color-amber-wash: #fbf2e2;
+  --color-grey: #6b7280;
+  --color-grey-wash: #f0f1f3;
+
+  --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  /* Inter right after Nastaliq: Latin words inside Urdu text (brand names, Python's reasons) stay in Inter. */
+  --font-urdu: "Noto Nastaliq Urdu", "Inter", "Urdu Typesetting", "Jameel Noori Nastaleeq", sans-serif;
+  /* Plex Mono: 0/O and 1/I/l look different, the same look-alikes the batch matcher worries about. */
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", "Consolas", monospace;
+
+  --shadow-card: 0 1px 2px rgb(28 43 45 / 0.06), 0 1px 1px rgb(28 43 45 / 0.04);
 }
 
 html {
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: var(--color-bg);
+  color: var(--color-text);
   font-family: var(--font-sans);
   -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+}
+
+/* Urdu mode: Nastaliq for Urdu letters (its unicode-range), Inter still draws Latin letters and digits. */
+html[lang="ur"] body {
+  font-family: var(--font-urdu);
+  line-height: 2;
+}
+/* Nastaliq is tall: tight leading makes lines collide, so Urdu mode opens it up. */
+html[lang="ur"] :is(.leading-snug, .leading-tight, .leading-none, .leading-relaxed) {
+  line-height: 1.95;
+}
+@media (min-width: 80rem) {
+  html[lang="ur"] .xl\:leading-tight { line-height: 1.95; }
+}
+
+/* A little larger on big screens so it reads on a projector. */
+@media (min-width: 1024px) {
+  html { font-size: 106.25%; }
+}
+@media (min-width: 1600px) {
+  html { font-size: 112.5%; }
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-ink);
+  outline: 3px solid var(--color-link);
   outline-offset: 2px;
 }
+.on-dark :focus-visible { outline-color: var(--color-soft); }
 
 .urdu {
   font-family: var(--font-urdu);
-  line-height: 2.1;
+  line-height: 2.2;
 }
 
-/* The batch / expiry strip: printed like the crimped edge of a blister foil. */
-.foil {
-  background-color: var(--color-foil);
-  background-image: repeating-linear-gradient(90deg, transparent 0 7px, rgb(28 42 53 / 0.07) 7px 8px);
-  border-block: 1px dashed rgb(28 42 53 / 0.28);
-  font-family: var(--font-print);
-  font-stretch: condensed;
+/* ---------- Scan reveal: the one orchestrated moment ---------- */
+
+/* The scan line sweeps the pack photo while the real request runs. Solid colours only. */
+.scan-line {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 2px;
+  background: var(--color-soft);
+  box-shadow: 0 0 0 1px rgb(213 244 242 / 0.25);
+  animation: scan-sweep 2.4s ease-in-out infinite alternate;
+}
+.scan-line::after {
+  /* a faint band trailing the line, like a scanner lamp */
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 2px;
+  height: 28px;
+  background: rgb(213 244 242 / 0.08);
+}
+@keyframes scan-sweep {
+  from { top: 0; }
+  to { top: calc(100% - 2px); }
+}
+
+/* The slip prints top to bottom, in line-sized steps like a thermal printer. */
+.slip-print {
+  animation: slip-print 2.2s steps(18, end) both;
+}
+@keyframes slip-print {
+  from { clip-path: inset(0 0 100% 0); transform: translateY(-12px); }
+  to { clip-path: inset(0 0 0 0); transform: translateY(0); }
+}
+
+/* The stamp lands: big and faint, then pressed down. */
+.stamp-land {
+  animation: stamp-land 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@keyframes stamp-land {
+  0% { opacity: 0; transform: rotate(var(--stamp-rot)) scale(1.9); }
+  70% { opacity: 1; transform: rotate(var(--stamp-rot)) scale(0.96); }
+  100% { opacity: 1; transform: rotate(var(--stamp-rot)) scale(1); }
+}
+
+.tick-in { animation: tick-in 260ms ease-out both; }
+@keyframes tick-in {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* A torn receipt edge at the foot of the slip. */
+.slip-edge {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), 97.5% 100%, 95% calc(100% - 8px), 92.5% 100%, 90% calc(100% - 8px),
+    87.5% 100%, 85% calc(100% - 8px), 82.5% 100%, 80% calc(100% - 8px), 77.5% 100%, 75% calc(100% - 8px), 72.5% 100%,
+    70% calc(100% - 8px), 67.5% 100%, 65% calc(100% - 8px), 62.5% 100%, 60% calc(100% - 8px), 57.5% 100%,
+    55% calc(100% - 8px), 52.5% 100%, 50% calc(100% - 8px), 47.5% 100%, 45% calc(100% - 8px), 42.5% 100%,
+    40% calc(100% - 8px), 37.5% 100%, 35% calc(100% - 8px), 32.5% 100%, 30% calc(100% - 8px), 27.5% 100%,
+    25% calc(100% - 8px), 22.5% 100%, 20% calc(100% - 8px), 17.5% 100%, 15% calc(100% - 8px), 12.5% 100%,
+    10% calc(100% - 8px), 7.5% 100%, 5% calc(100% - 8px), 2.5% 100%, 0 calc(100% - 8px));
 }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
+  .scan-line { display: none; }
+}
+
+/* ---------- Print: the result only, on white paper ---------- */
+@media print {
+  html, body { background: #fff; font-size: 11pt; }
+  .no-print { display: none !important; }
+  .print-break-avoid { break-inside: avoid; }
+  a { color: inherit; }
+  a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 8pt; word-break: break-all; }
 }
