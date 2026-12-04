@@ -61,3 +61,21 @@ export const addAlert = (alert) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(alert),
   });
+// POST /speak: { blob } (audio/wav) on success, { error: "tts_unavailable", ... } on 501, or { error, detail }.
+export async function speakCheck(checkId) {
+  let res;
+  try {
+    res = await fetch(`${BASE_URL}/api/checks/${checkId}/speak`, { method: "POST" });
+  } catch {
+    return UNREACHABLE;
+  }
+  if (res.ok) return { blob: await res.blob() };
+  let body = null;
+  try {
+    body = await res.json();
+  } catch {
+    body = null;
+  }
+  if (res.status === 501) return { error: "tts_unavailable", detail: body?.detail, text: body?.text };
+  return { error: body?.error || "http_" + res.status, detail: body?.detail || "Something went wrong." };
+}

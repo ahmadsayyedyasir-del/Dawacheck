@@ -1,6 +1,7 @@
 import ResultCard, { RxLineCard } from "../components/ResultCard.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import Disclaimer from "../components/Disclaimer.jsx";
+import AudioButton from "../components/AudioButton.jsx";
 
 // Overall sentences (SPEC 8.9). Never green, never "safe" (safety rule 1).
 const OVERALL = {
@@ -83,6 +84,7 @@ function CompareView({ check }) {
       <section className="mt-8 rounded-lg border border-rule bg-sheet p-4" aria-label="Schedule">
         <h2 className="font-print text-xl font-bold">Schedule</h2>
         <p lang="ur" dir="rtl" className="urdu mt-2 whitespace-pre-line text-lg">{compare.urdu_summary}</p>
+        <AudioButton checkId={check.check_id} />
         <p className="mt-3 whitespace-pre-line text-sm text-ink-soft">{compare.english_summary}</p>
       </section>
     </>
