@@ -106,11 +106,14 @@ def test_alerts(client):
     assert "59" in nos and "53" in nos
     assert alerts[nos.index("59")]["batch_nos"] == ["380531"]
     new = dict(alert_no="60", product_name="Test 5mg", classification="recall", reason="r",
-               source_url="https://example.org", batch_nos=["AB-12"])
+               source_url="https://www.dra.gov.pk/category/safety_info/product_recalls", batch_nos=["AB-12"])
     r = client.post("/api/alerts", json=new)
     assert r.status_code == 200 and r.json()["batch_nos"] == ["AB-12"]
+    assert r.json()["source"] == "manual" and r.json()["verified_on"]  # entered from the DRAP page today
     r = client.post("/api/alerts", json={**new, "classification": "fake"})
     assert r.status_code == 422 and r.json()["error"] == "validation"
+    r = client.post("/api/alerts", json={**new, "alert_no": "61", "source_url": "https://example.org"})
+    assert r.status_code == 422 and "dra.gov.pk" in r.json()["detail"]  # only verifiable DRAP sources
 
 
 # ---- gemini_client reliability with a fake SDK client ----
@@ -320,7 +323,9 @@ def test_full_prescription_flow(client, monkeypatch):
         ("MATCHES_READING", packs["packs"][0]["id"]), ("NOT_FOUND_IN_PACKS", None)]
     assert body["results"][0]["schedule_ur"] == "صبح ایک، رات ایک، ۵ دن تک"
     assert body["results"][0]["schedule_en"] == "Morning: 1, Night: 1, for 5 days"
-    assert body["extra_packs"] == [{"pack_id": packs["packs"][1]["id"], "status": "NOT_ON_PRESCRIPTION"}]
+    [extra] = body["extra_packs"]
+    assert extra["pack_id"] == packs["packs"][1]["id"] and extra["status"] == "NOT_ON_PRESCRIPTION"
+    assert "did not match any line" in extra["reason"]
     assert body["overall"] == "RED"  # the extra pack's batch is in DRAP alert 59
     assert body["english_summary"].startswith("Problem found.")
 
@@ -370,3 +375,41 @@ def test_prescription_cache_fallback(cache_dir, monkeypatch):
     _fake_client(monkeypatch, [_busy()] * 5)
     r = extract.extract_prescription(JPG_A, "image/jpeg")
     assert r.cached and r.scan.lines[0].drug_text == "Augmentn"
+
+
+def test_flow_with_instructions_and_explanations(client, monkeypatch):
+    """Notes are editable and reach the Urdu schedule; every pack and line carries Python's explanation."""
+    check_id = client.post("/api/checks").json()["check_id"]
+    _mock_rx(monkeypatch, _rx({**AUG, "drug_text": "Augmentin", "notes": "after meals"}))
+    lines = client.post(f"/api/checks/{check_id}/prescription",
+                        files={"image": ("rx.png", PNG, "image/png")}).json()["lines"]
+    assert lines[0]["notes"] == "after meals"
+    put = [{"id": lines[0]["id"], "drug_text": "Augmentin", "strength": "625mg", "frequency_raw": "1+0+1",
+            "duration_raw": "5 days", "notes": "after meals, empty stomach"}]
+    r = client.put(f"/api/checks/{check_id}/prescription", json={"lines": put})
+    assert r.status_code == 200 and r.json()["lines"][0]["edited"] is True  # notes changed
+
+    scan = PackScan(items=[_item(brand_name="Augmentin", generic_name="amoxicillin", strength="625 mg",
+                                 batch_no="B.No. 380531", exp_raw="EXP 01/2025", mfg_raw="01/2023")],
+                    image_issue="none")
+    _mock_extract(monkeypatch, scan)
+    [p] = client.post(f"/api/checks/{check_id}/packs", files=[("images", ("a.png", PNG, "image/png"))]).json()["packs"]
+    assert p["alert_status"] == "ALERT_MATCH" and "exactly" in p["alert_note"]
+    assert p["alert"]["product_name"].startswith("Sandostatin") and p["alert"]["source_url"].startswith("https://www.dra.gov.pk/")
+    assert p["expiry_status"] == "EXPIRED" and "ago" in p["expiry_note"]
+
+    body = client.post(f"/api/checks/{check_id}/compare").json()
+    [res] = body["results"]
+    assert res["status"] == "MATCHES_READING" and "625mg = 625 mg" in res["reason"]
+    assert "کھانے کے بعد، خالی پیٹ" in res["schedule_ur"] and "After meals, On an empty stomach" in res["schedule_en"]
+    assert "زائد المیعاد" in res["schedule_ur"] and "DRAP alert 59" in res["schedule_en"]
+    assert body["overall"] == "RED"
+    stored = client.get(f"/api/checks/{check_id}").json()
+    assert stored["packs"][0]["expiry_note"] == p["expiry_note"]  # explanations are saved with the check
+
+
+def test_bad_photo_note(client, monkeypatch):
+    _mock_extract(monkeypatch, PackScan(items=[_item()], image_issue="glare", retake_advice="Tilt the pack."))
+    check_id = client.post("/api/checks").json()["check_id"]
+    [p] = client.post(f"/api/checks/{check_id}/packs", files=[("images", ("a.png", PNG, "image/png"))]).json()["packs"]
+    assert p["alert_status"] == "UNREADABLE" and "glare" in p["alert_note"]
