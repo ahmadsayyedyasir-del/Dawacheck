@@ -1,5 +1,4 @@
 """FastAPI app: CORS, error handlers, startup (create_all + seed)."""
-import json
 import logging
 from contextlib import asynccontextmanager
 
@@ -7,29 +6,32 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import func, select
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import db as dbmod
 from app.config import SEED_ALERTS
-from app.models import Alert
 from app.routers import alerts, checks, health
-from app.schemas import AlertIn
+from app.services import alerts_store
 from app.services.gemini_client import GeminiError
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-_CODES = {400: "bad_file", 404: "not_found", 422: "validation"}
+log = logging.getLogger("dawacheck")
+_CODES = {400: "bad_file", 404: "not_found", 409: "duplicate", 422: "validation"}
 
 
 def init_db() -> None:
+    """Create tables, add new columns to an older database, then sync the seed alerts.
+    The sync runs on every start and is idempotent: editing seed/alerts.json and restarting updates the DB,
+    and alerts added through the form or an import are never removed."""
     dbmod.Base.metadata.create_all(dbmod.engine)
+    if added := dbmod.add_missing_columns(dbmod.engine):
+        log.info("database: added columns %s", ", ".join(added))
+    items = alerts_store.load_file(SEED_ALERTS)  # a broken seed file stops startup with a clear message
     with dbmod.SessionLocal() as db:
-        if db.scalar(select(func.count()).select_from(Alert)) == 0:
-            seed = json.loads(SEED_ALERTS.read_text(encoding="utf-8"))
-            for item in seed["alerts"]:
-                alerts.add_alert(db, AlertIn.model_validate(item))
-            db.commit()
+        counts = alerts_store.sync(db, items, "seed")
+        db.commit()
+    log.info("seed alerts: %(added)d added, %(updated)d updated, %(unchanged)d unchanged", counts)
 
 
 @asynccontextmanager
@@ -41,7 +43,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="DawaCheck Rx API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
