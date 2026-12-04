@@ -1,5 +1,5 @@
 {
-  "_note": "DRAP alerts loaded when the alerts table is empty. Both entries below are UNVERIFIED samples: check every field against the DRAP page before the demo. Fields set to null are unknown.",
+  "_note": "DRAP alerts loaded when the alerts table is empty. Every entry was copied from its dra.gov.pk alert page (source_url). Classification 'recall' is used for alerts DRAP calls Adulterated (SPEC list has no 'adulterated'); the reason says so.",
   "_template": {
     "alert_no": "string, DRAP alert number",
     "alert_date": "YYYY-MM-DD or null",
@@ -9,30 +9,115 @@
     "classification": "falsified | substandard | unregistered | recall",
     "reason": "string",
     "source_url": "string, link to the DRAP page",
-    "batch_nos": ["string, batch numbers exactly as printed in the alert"]
+    "batch_nos": [
+      "string, batch numbers exactly as printed in the alert"
+    ]
   },
   "alerts": [
     {
       "alert_no": "59",
-      "alert_date": null,
-      "product_name": "Sandostatin LAR 20mg",
-      "generic_name": "octreotide",
-      "manufacturer": null,
+      "alert_date": "2026-11-17",
+      "product_name": "Sandostatin LAR 20mg Injection",
+      "generic_name": "octreotide acetate",
+      "manufacturer": "Novartis Pharmaceutical Manufacturing GmbH, Austria (MAH: Nouveaux Pharma Limited, Karachi)",
       "classification": "falsified",
-      "reason": "Falsified product (to verify against DRAP alert 59)",
-      "source_url": "https://www.dra.gov.pk/category/safety_info/product_recalls",
-      "batch_nos": ["380531"]
+      "reason": "Spurious/Falsified: batch 380531 was intended for the Turkish market and was never supplied to Pakistan by Nouveaux Pharma Limited.",
+      "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/59-rapid-alert-spurious-falsified-drug-product-i-e-sandostatin-lar-20mg-injection-batch-380531/",
+      "batch_nos": [
+        "380531"
+      ]
     },
     {
       "alert_no": "53",
-      "alert_date": null,
-      "product_name": "Hexaxim",
+      "alert_date": "2026-11-12",
+      "product_name": "Hexaxim Vaccine",
       "generic_name": null,
-      "manufacturer": null,
+      "manufacturer": "Purported: Sanofi (disowned by Hoechst Pakistan Limited, Karachi)",
       "classification": "falsified",
-      "reason": "Falsified product (to verify against DRAP alert 53)",
-      "source_url": "https://www.dra.gov.pk/category/safety_info/product_recalls",
-      "batch_nos": ["X3H421VA"]
+      "reason": "Spurious/Falsified: Hoechst Pakistan Limited, Karachi has disowned the vial presentation.",
+      "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/53-rapid-alert-spurious-falsified-hexaxim-vaccine-batch-x3h421va/",
+      "batch_nos": [
+        "X3H421VA"
+      ]
+    },
+    {
+      "alert_no": "66",
+      "alert_date": "2026-11-27",
+      "product_name": "Tycin-D Ophthalmic Suspension",
+      "generic_name": "tobramycin + dexamethasone",
+      "manufacturer": "Winthrox Laboratories (Pvt) Ltd., Karachi, for Welmed Pharmaceutical Industries (Pvt) Ltd., Swabi",
+      "classification": "substandard",
+      "reason": "Substandard: declared substandard on the basis of sterility testing.",
+      "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/66-recall-alert-substandard-tycin-d-ophthalmic-suspension-by-welmed-pharmaceutical-industries-pvt-ltd-swabi/",
+      "batch_nos": [
+        "809E"
+      ]
+    },
+    {
+      "alert_no": "65",
+      "alert_date": "2026-11-26",
+      "product_name": "Preva-28F Tablet",
+      "generic_name": "levonorgestrel + ethinyl estradiol + ferrous fumarate",
+      "manufacturer": "Aries Pharmaceuticals (Pvt) Ltd., Peshawar",
+      "classification": "substandard",
+      "reason": "Substandard: declared substandard on the basis of content uniformity test (CDL Karachi).",
+      "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/65-recall-alert-substandard-preva-28f-batch-8186-8181-by-aries-pharmaceuticals-pvt-ltd-peshawar/",
+      "batch_nos": [
+        "8186",
+        "8181"
+      ]
+    },
+    {
+      "alert_no": "64",
+      "alert_date": "2026-11-26",
+      "product_name": "Advil Cold & Sinus Caplets",
+      "generic_name": "ibuprofen + pseudoephedrine",
+      "manufacturer": "Purported: Wyeth Pharmaceuticals Company, USA",
+      "classification": "unregistered",
+      "reason": "Unregistered: declared unregistered drug product.",
+      "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/64-rapid-alert-unregistered-advil-cold-sinus-caplets-and-epanutin-capsules/",
+      "batch_nos": [
+        "9G2E"
+      ]
+    },
+    {
+      "alert_no": "64",
+      "alert_date": "2026-11-26",
+      "product_name": "Epanutin 100mg Capsule",
+      "generic_name": "phenytoin sodium",
+      "manufacturer": "Purported: Pfizer, Germany",
+      "classification": "unregistered",
+      "reason": "Unregistered: declared unregistered drug product.",
+      "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/64-rapid-alert-unregistered-advil-cold-sinus-caplets-and-epanutin-capsules/",
+      "batch_nos": [
+        "NL1256"
+      ]
+    },
+    {
+      "alert_no": "63",
+      "alert_date": "2026-11-26",
+      "product_name": "Dexatob Ear Drops",
+      "generic_name": "tobramycin + dexamethasone sodium phosphate",
+      "manufacturer": "Sante (Private) Limited, Karachi",
+      "classification": "recall",
+      "reason": "Adulterated: DTL Punjab, Multan found Dexamethasone Base present in the product.",
+      "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/63-recall-alert-dexatob-ear-drops-adulterated-and-alergocit-tablet-substandard/",
+      "batch_nos": [
+        "AS-208"
+      ]
+    },
+    {
+      "alert_no": "62",
+      "alert_date": "2026-11-25",
+      "product_name": "Lebterex Injection 50mg/10mL",
+      "generic_name": "labetalol HCl",
+      "manufacturer": "Bajwa Pharmaceuticals (Pvt.) Ltd., Sheikhupura",
+      "classification": "recall",
+      "reason": "Adulterated: the sample was declared adulterated.",
+      "source_url": "https://www.dra.gov.pk/safety_info/product_recalls/recall_alerts/62-recall-alert-adulterated-lebterex-injection-50mg-10ml-by-bajwa-pharamceuticals-pvt-ltd-sheikhupura/",
+      "batch_nos": [
+        "BCL32"
+      ]
     }
   ]
 }

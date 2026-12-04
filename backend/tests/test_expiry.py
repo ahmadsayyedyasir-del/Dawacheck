@@ -35,3 +35,19 @@ def test_statuses():
     assert expiry_status(date(2027, 3, 3), TODAY) == "EXPIRES_SOON"            # exactly 90 days
     assert expiry_status(date(2027, 3, 4), TODAY) == "OK"                      # 91 days
     assert expiry_status(TODAY, TODAY) == "EXPIRES_SOON"
+
+
+# ---- B1: extra cases, expected values from SPEC 8.3 (today = 2026-12-03) ----
+
+@pytest.mark.parametrize("raw", ["MAR 2027", "2027-03"])
+def test_b1_month_end_and_status(raw):
+    d = parse_expiry(raw)
+    assert d == date(2027, 3, 31)
+    assert expiry_status(d, TODAY) == "OK"  # 118 days away
+
+
+@pytest.mark.xfail(reason="SPEC gap: MM/YY not parsed", strict=False)
+def test_b1_mm_slash_yy():
+    d = parse_expiry("03/27")  # packs print MM/YY (team decision)
+    assert d == date(2027, 3, 31)
+    assert expiry_status(d, TODAY) == "OK"
