@@ -10,7 +10,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import db as dbmod
 from app.config import SEED_ALERTS
-from app.routers import alerts, checks, health
+from app.routers import alerts, checks, health, report, drap
 from app.services import alerts_store
 from app.services.gemini_client import GeminiError
 
