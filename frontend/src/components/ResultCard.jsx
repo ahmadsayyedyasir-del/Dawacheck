@@ -15,8 +15,9 @@ export function NotSafe({ className = "font-semibold" }) {
   const { t, lang } = useLang();
   return (
     <p className={className}>
-      <En>{NOT_SAFE_SENTENCE}</En>
-      {lang === "ur" && <span className="urdu ms-2">{t("card.notSafeUr")}</span>}
+      <En className="block">{NOT_SAFE_SENTENCE}</En>
+      {/* Its own line: inline, the RTL Urdu and the LTR English interleave when the line wraps. */}
+      {lang === "ur" && <span lang="ur" dir="rtl" className="urdu block">{t("card.notSafeUr")}</span>}
     </p>
   );
 }
@@ -188,7 +189,7 @@ export function Why({ items }) {
 // One prescription line after compare: its status and why, the schedule (Urdu RTL, English under it), the pack.
 export function RxLineCard({ line, result, pack, photo }) {
   const { t } = useLang();
-  const title = withStrength(line.drug_text, line.strength);
+  const title = withStrength(line.drug_text || t("card.lineNoName", { n: line.line_no }), line.strength);
   const tone = worstTone([result.status, pack?.alert_status, pack?.expiry_status]);
   return (
     <article className={`print-break-avoid overflow-hidden rounded-lg border border-s-[6px] border-border bg-card shadow-card ${BAR[tone]}`}>
@@ -206,7 +207,7 @@ export function RxLineCard({ line, result, pack, photo }) {
           )}
         </p>
         <div className="mt-3">
-          <StatusBadge status={result.status} />
+          <StatusBadge status={result.status} pack={pack} />
         </div>
         {result.reason && (
           <div className="mt-3">

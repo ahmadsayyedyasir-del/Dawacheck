@@ -80,6 +80,7 @@ export const STRINGS = {
     "rx.dur": "How long",
     "rx.notes": "Instructions (e.g. after meals)",
     "rx.help": "Copy what the doctor wrote. Leave a box empty if it is not written: we never fill it in for you.",
+    "rx.unreadable": "Could not be read. If you cannot read it either, leave the name empty: a pharmacist will check it.",
 
     // scan reveal
     "scan.title": "Checking your medicines",
@@ -160,6 +161,7 @@ export const STRINGS = {
     // result card
     "card.photo": "Photo {n}, read with {c}% confidence",
     "card.noName": "Name not readable",
+    "card.lineNoName": "Line {n}: name not readable",
     "card.batch": "Batch",
     "card.expiry": "Expiry",
     "card.why": "Why:",
@@ -225,6 +227,7 @@ export const STRINGS = {
     "status.OK": "Not expired",
     "status.UNKNOWN": "Expiry not readable",
     "status.MATCHES_READING": "Matches the prescription reading",
+    "status.BRAND_NOT_READ": "Brand not read",
     "status.SAME_GENERIC_DIFFERENT_BRAND": "Same medicine, different brand",
     "status.STRENGTH_DIFFERS": "Strength differs",
     "status.CHECK_WITH_PHARMACIST": "Check with a pharmacist",
@@ -307,6 +310,7 @@ export const STRINGS = {
     "rx.dur": "کتنے دن",
     "rx.notes": "ہدایات (مثلاً کھانے کے بعد)",
     "rx.help": "وہی لکھیں جو ڈاکٹر نے لکھا ہے۔ جو نہیں لکھا وہ خانہ خالی چھوڑ دیں: ہم اپنی طرف سے کچھ نہیں بھرتے۔",
+    "rx.unreadable": "یہ پڑھا نہیں جا سکا۔ اگر آپ بھی نہیں پڑھ سکتے تو نام خالی چھوڑ دیں: فارماسسٹ اسے چیک کرے گا۔",
 
     "scan.title": "آپ کی دوائیں چیک ہو رہی ہیں",
     "scan.rx": "نسخہ پڑھنا",
@@ -384,6 +388,7 @@ export const STRINGS = {
 
     "card.photo": "تصویر {n}، {c}% یقین سے پڑھی گئی",
     "card.noName": "نام پڑھا نہیں جا سکا",
+    "card.lineNoName": "سطر {n}: نام پڑھا نہیں جا سکا",
     "card.batch": "بیچ",
     "card.expiry": "ایکسپائری",
     "card.why": "وجہ:",
@@ -440,6 +445,7 @@ export const STRINGS = {
     "status.OK": "ایکسپائر نہیں ہوئی",
     "status.UNKNOWN": "ایکسپائری پڑھی نہیں جا سکی",
     "status.MATCHES_READING": "نسخے کی تحریر سے ملتی ہے",
+    "status.BRAND_NOT_READ": "برانڈ پڑھا نہیں جا سکا",
     "status.SAME_GENERIC_DIFFERENT_BRAND": "وہی دوا، مختلف برانڈ",
     "status.STRENGTH_DIFFERS": "طاقت مختلف ہے",
     "status.CHECK_WITH_PHARMACIST": "فارماسسٹ سے چیک کروائیں",

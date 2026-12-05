@@ -24,7 +24,8 @@ export default function ConfirmRx({ draft, onResults, onStartOver }) {
   useEffect(() => () => scan?.photos.forEach((u) => URL.revokeObjectURL(u)), [scan?.photos]);
 
   const unsureCount = original.filter(isUnsure).length;
-  const missingName = lines.some((ln) => !(ln.drug_text || "").trim());
+  // An unreadable line may be confirmed with no name: the user is never pushed to guess it.
+  const missingName = lines.some((ln) => ln.legibility !== "unreadable" && !(ln.drug_text || "").trim());
   const tick = (...ids) => setScan((s) => s && { ...s, done: [...s.done, ...ids] });
 
   async function confirm() {

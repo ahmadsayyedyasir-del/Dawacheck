@@ -1,4 +1,5 @@
-// Editable prescription lines. A line Gemini was unsure about is amber (confidence < 0.7 or legibility ≠ clear).
+// Editable prescription lines. A line Gemini was unsure about is amber (confidence < 0.9 or legibility ≠ clear),
+// the same rule the backend uses: such a line, confirmed unedited, is never counted as a match.
 import { card } from "./ui.js";
 import { useLang } from "../i18n/lang.jsx";
 
@@ -11,7 +12,7 @@ const COLUMNS = [
   ["notes", "rx.notes"],
 ];
 
-export const isUnsure = (line) => line.confidence < 0.7 || line.legibility !== "clear";
+export const isUnsure = (line) => line.confidence < 0.9 || line.legibility !== "clear";
 
 export default function RxTable({ lines, original, onChange, disabled }) {
   const { t } = useLang();
@@ -49,7 +50,7 @@ export default function RxTable({ lines, original, onChange, disabled }) {
                     value={ln[field] || ""}
                     onChange={(e) => edit(i, field, e.target.value)}
                     disabled={disabled}
-                    required={field === "drug_text"}
+                    required={field === "drug_text" && ln.legibility !== "unreadable"}
                     dir="auto"
                     className={
                       "mt-1 block w-full rounded-lg border px-3 py-2.5 text-lg text-text focus:border-link focus:outline-none focus:ring-2 focus:ring-link/30 " +
@@ -60,6 +61,7 @@ export default function RxTable({ lines, original, onChange, disabled }) {
                 </label>
               ))}
             </div>
+            {ln.legibility === "unreadable" && <p className="mt-3 text-sm font-semibold text-amber-ink">{t("rx.unreadable")}</p>}
             <p className="mt-3 text-sm text-muted">{t("rx.help")}</p>
           </li>
         );

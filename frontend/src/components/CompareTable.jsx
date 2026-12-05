@@ -45,7 +45,7 @@ export default function CompareTable({ items, photos = [], packsOnly = false }) 
                     {item.line ? (
                       <>
                         <span className="block text-lg font-semibold leading-snug">
-                          {withStrength(item.line.drug_text, item.line.strength)}
+                          {withStrength(item.line.drug_text || t("card.lineNoName", { n: item.line.line_no }), item.line.strength)}
                         </span>
                         <span className="block text-sm text-muted">
                           <En>{[item.line.frequency_raw, item.line.duration_raw].filter(Boolean).join(", ")}</En>
@@ -86,7 +86,7 @@ export default function CompareTable({ items, photos = [], packsOnly = false }) 
                 <td className={td}>
                   {cellLabel("table.status")}
                   <span className="flex flex-wrap gap-1.5">
-                    {item.status && <StatusBadge status={item.status} />}
+                    {item.status && <StatusBadge status={item.status} pack={p} />}
                     {p && <StatusBadge status={p.alert_status} />}
                     {p && <StatusBadge status={p.expiry_status} />}
                   </span>

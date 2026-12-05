@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ResultCard, { NOT_SAFE_SENTENCE, RxLineCard } from "../components/ResultCard.jsx";
-import { BAR, INK, TONE, ToneMark, toneOf, worstTone } from "../components/StatusBadge.jsx";
+import { BAR, INK, TONE, ToneMark, statusKey, toneOf, worstTone } from "../components/StatusBadge.jsx";
 import Disclaimer, { DISCLAIMER_EN, DISCLAIMER_UR } from "../components/Disclaimer.jsx";
 import AudioButton from "../components/AudioButton.jsx";
 import Notice from "../components/Notice.jsx";
@@ -260,7 +260,7 @@ function summaryText(result, items, overall, t, lang) {
   items.forEach((it) => {
     const p = it.pack;
     const name = it.line ? withStrength(it.line.drug_text, it.line.strength) : withStrength(p?.brand_name || p?.generic_name, p?.strength);
-    const statuses = itemStatuses(it).filter(Boolean).map((s) => t(`status.${s}`));
+    const statuses = itemStatuses(it).filter(Boolean).map((s, i) => t(i === 0 ? statusKey(s, p) : `status.${s}`));
     const batch = p ? `${t("card.batch")} ${p.batch_no || "—"}, ${t("card.expiry")} ${p.exp_raw || "—"}` : t("table.addPhoto");
     out.push(`- ${name || t("card.noName")}: ${statuses.join("; ")}. ${batch}.`);
     if (p?.alert && p.alert_status === "ALERT_MATCH") out.push(`  ${t("slip.alert")} ${p.alert.alert_no}: ${p.alert.source_url}`);

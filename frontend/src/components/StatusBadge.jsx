@@ -59,10 +59,18 @@ export function ToneMark({ tone, className = "size-2.5" }) {
   return <span aria-hidden="true" className={`inline-block shrink-0 ${shape} ${className}`} />;
 }
 
-export default function StatusBadge({ status }) {
+// The words for a line status. "Same medicine, different brand" needs a brand: when none was read on the
+// paired pack, it says "Brand not read" instead (same amber tone; the backend status is unchanged).
+export function statusKey(status, pack) {
+  if (status === "SAME_GENERIC_DIFFERENT_BRAND" && pack && !(pack.brand_name || "").trim()) return "status.BRAND_NOT_READ";
+  return `status.${status}`;
+}
+
+// `pack`: the pack paired with this line, if any (only used to word SAME_GENERIC_DIFFERENT_BRAND).
+export default function StatusBadge({ status, pack }) {
   const { t } = useLang();
   const tone = toneOf(status);
-  const label = STATUS_TONE[status] ? t(`status.${status}`) : status;
+  const label = STATUS_TONE[status] ? t(statusKey(status, pack)) : status;
   return (
     <span className={`inline-flex items-center gap-2 rounded-md border px-2.5 py-1 text-sm font-semibold ${TONE[tone]}`}>
       <ToneMark tone={tone} className="size-2" />
