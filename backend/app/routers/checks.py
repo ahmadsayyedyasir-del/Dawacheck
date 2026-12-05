@@ -109,6 +109,12 @@ def upload_packs(check_id: int, images: list[UploadFile] | None = File(None), db
     check = get_check(db, check_id)
     imgs = read_images(images, 1, MAX_PACK_FILES)
     result = extract_packs(imgs)  # GeminiError is turned into 502/504 by main.py
+    return save_pack_scan(db, check, result)
+
+
+def save_pack_scan(db: Session, check: Check, result) -> PacksResponse:
+    """Python decides each pack's alert and expiry status from what Gemini read, and saves the packs.
+    Shared by POST /checks/{id}/packs and the chat assistant's photo upload."""
     scan = result.scan
 
     refs = [

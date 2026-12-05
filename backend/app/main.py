@@ -10,7 +10,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import db as dbmod
 from app.config import SEED_ALERTS
-from app.routers import alerts, checks, health, report, drap
+from app.routers import alerts, assistant, checks, health, report, drap
 from app.services import alerts_store
 from app.services.gemini_client import GeminiError
 
@@ -70,5 +70,5 @@ async def gemini_error(_req: Request, exc: GeminiError):
     return JSONResponse(status_code=exc.http_status, content={"error": exc.code, "detail": exc.detail})
 
 
-for r in (health.router, checks.router, alerts.router, drap.router, report.router):
+for r in (health.router, checks.router, alerts.router, drap.router, report.router, assistant.router):
     app.include_router(r, prefix="/api")
