@@ -413,3 +413,39 @@ def test_bad_photo_note(client, monkeypatch):
     check_id = client.post("/api/checks").json()["check_id"]
     [p] = client.post(f"/api/checks/{check_id}/packs", files=[("images", ("a.png", PNG, "image/png"))]).json()["packs"]
     assert p["alert_status"] == "UNREADABLE" and "glare" in p["alert_note"]
+
+
+def test_empty_name_allowed_only_on_unreadable_line(client, monkeypatch):
+    check_id = client.post("/api/checks").json()["check_id"]
+    unread = dict(line_no=3, drug_text="", legibility="unreadable", confidence=0.1)
+    _mock_rx(monkeypatch, _rx(AUG, unread))
+    lines = client.post(f"/api/checks/{check_id}/prescription",
+                        files={"image": ("rx.png", PNG, "image/png")}).json()["lines"]
+    aug, bad = lines
+    # an empty name on a readable (partial) line is refused
+    body = {"lines": [{"id": aug["id"], "drug_text": ""}, {"id": bad["id"], "drug_text": ""}]}
+    r = client.put(f"/api/checks/{check_id}/prescription", json=body)
+    assert r.status_code == 422 and "Line 1" in r.json()["detail"]
+    # left empty on the unreadable line: accepted, stays empty, and is never compared
+    body = {"lines": [{"id": aug["id"], "drug_text": "Augmentn", "strength": "625mg", "frequency_raw": "1+0+1",
+                       "duration_raw": "5 days"}, {"id": bad["id"], "drug_text": "  "}]}
+    r = client.put(f"/api/checks/{check_id}/prescription", json=body)
+    assert r.status_code == 200 and r.json()["lines"][1]["drug_text"] == ""
+    r = client.post(f"/api/checks/{check_id}/compare").json()
+    # the partial line was confirmed unedited, so it is not trusted either
+    assert [x["status"] for x in r["results"]] == ["CHECK_WITH_PHARMACIST", "CHECK_WITH_PHARMACIST"]
+    assert "Medicine 2 (name not readable)" in r["english_summary"]
+
+
+def test_low_confidence_clear_line_needs_a_pharmacist(client, monkeypatch):
+    check_id = client.post("/api/checks").json()["check_id"]
+    shaky = dict(line_no=1, drug_text="Brufen", strength="400mg", frequency_raw="SOS", legibility="clear", confidence=0.85)
+    _mock_rx(monkeypatch, _rx(shaky))
+    [ln] = client.post(f"/api/checks/{check_id}/prescription", files={"image": ("rx.png", PNG, "image/png")}).json()["lines"]
+    body = {"lines": [{k: ln[k] for k in ("id", "drug_text", "strength", "frequency_raw", "duration_raw", "notes")}]}
+    assert client.put(f"/api/checks/{check_id}/prescription", json=body).status_code == 200  # confirmed unedited
+    _mock_extract(monkeypatch, PackScan(items=[_item(brand_name="Brufen", generic_name="ibuprofen", strength="400mg",
+                                                     batch_no="Z9")], image_issue="none"))
+    client.post(f"/api/checks/{check_id}/packs", files=[("images", ("a.png", PNG, "image/png"))])
+    [res] = client.post(f"/api/checks/{check_id}/compare").json()["results"]
+    assert res["status"] == "CHECK_WITH_PHARMACIST" and res["pack_id"] is not None

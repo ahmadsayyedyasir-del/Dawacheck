@@ -161,3 +161,73 @@ def test_liquid_concentrations(a, b, expected):
 
 def test_hydrochloride_suffix_ignored_in_names():
     assert name_norm("Levocetirizine 2HCl") == name_norm("Syp Levocetirizine 2.5mg/5ml") == "levocetirizine"
+
+
+def test_partial_unedited_line_is_not_a_match():
+    # A "partial" reading is the model's best guess at the handwriting: unedited, it never counts as a match.
+    r = compare([line(legibility="partial")], [pack()])
+    assert r.results[0].status == "CHECK_WITH_PHARMACIST" and "only partly readable" in r.results[0].reason
+    assert r.overall == "AMBER"
+    r = compare([line(legibility="partial", edited=True)], [pack()])  # the user corrected it
+    assert r.results[0].status == "MATCHES_READING"
+
+
+def test_empty_name_is_never_compared():
+    for edited in (False, True):
+        r = compare([line(drug_text="", legibility="unreadable", edited=edited)], [pack()])
+        assert r.results[0].status == "CHECK_WITH_PHARMACIST" and "could not be read" in r.results[0].reason
+        assert r.results[0].pack_id is None and r.extra_pack_ids == [1]
+
+
+# ---- whole-word names ----
+
+OMEGA_GENERIC = "Omeprazole enteric coated pellets eq. to Omeprazole"
+
+
+def test_whole_word_name_inside_a_long_generic_is_strong():
+    b, g = name_scores("Cap Omeprazole", "Omega", OMEGA_GENERIC)
+    assert g >= 0.8
+    r = compare([line(drug_text="Cap Omeprazole", strength="20mg")],
+                [pack(brand="Omega", generic=OMEGA_GENERIC, strength="20 mg")])
+    assert r.results[0].pack_id == 1 and r.results[0].status == "SAME_GENERIC_DIFFERENT_BRAND"
+
+
+def test_exact_name_still_beats_a_whole_word_match():
+    packs = [pack(1, brand=None, generic=OMEGA_GENERIC), pack(2, brand=None, generic="Omeprazole")]
+    r = compare([line(drug_text="Omeprazole")], packs)
+    assert r.results[0].pack_id == 2 and r.extra_pack_ids == [1]
+
+
+@pytest.mark.parametrize("rx, pack_name", [
+    ("Omeprazole", "Esomeprazole"),            # look-alike: a different medicine
+    ("Omeprazole", "Esomeprazole magnesium"),
+    ("Cetirizine", "Levocetirizine"),
+    ("Loratadine", "Desloratadine"),
+    ("Omepra", OMEGA_GENERIC),                 # part of a word is not a whole word
+])
+def test_look_alike_and_partial_words_never_pair(rx, pack_name):
+    r = compare([line(drug_text=rx, strength="20mg")], [pack(brand=None, generic=pack_name, strength="20mg")])
+    assert r.results[0].pack_id is None and r.results[0].status == "NOT_FOUND_IN_PACKS"
+
+
+def test_variant_word_is_not_a_whole_word_match():
+    b, _ = name_scores("Panadol", "Panadol Extra", None)
+    assert b < 0.8  # still only a look-alike score: a pharmacist must confirm
+    r = compare([line(drug_text="Panadol", strength="500mg")], [pack(brand="Panadol Extra", generic=None, strength="500mg")])
+    assert r.results[0].status == "CHECK_WITH_PHARMACIST"
+
+
+def test_handwriting_typo_still_pairs():
+    r = compare([line(drug_text="Augmentn")], [pack()])
+    assert r.results[0].pack_id == 1 and r.results[0].status == "MATCHES_READING"
+
+
+# ---- confidence: "clear" below 90% counts as partial ----
+
+def test_clear_line_below_90_percent_is_treated_as_partial():
+    lo = LineIn(1, 1, "Augmentin", "625mg", "clear", False, 0.85)
+    r = compare([lo], [pack()])
+    assert r.results[0].status == "CHECK_WITH_PHARMACIST" and "only partly readable" in r.results[0].reason
+    assert compare([LineIn(1, 1, "Augmentin", "625mg", "clear", False, 0.9)], [pack()]).results[0].status == "MATCHES_READING"
+    # the user corrected (edited) the line: compared as normal
+    assert compare([LineIn(1, 1, "Augmentin", "625mg", "clear", True, 0.5)], [pack()]).results[0].status == "MATCHES_READING"

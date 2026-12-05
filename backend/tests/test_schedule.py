@@ -136,3 +136,9 @@ def test_line_schedule_with_instructions():
     ur, en = line_schedule("1+0+1", "5 days", notes="after meal")
     assert ur == "صبح ایک، رات ایک، ۵ دن تک، کھانے کے بعد"
     assert en == "Morning: 1, Night: 1, for 5 days, After meals"
+
+
+def test_summary_labels_an_unreadable_name_without_filling_it():
+    ur, en = summaries("AMBER", [("", "رات ایک", "Night: 1"), ("Brufen", "صبح ایک", "Morning: 1")])
+    assert en.splitlines()[1:] == ["Medicine 1 (name not readable): Night: 1", "Brufen: Morning: 1"]
+    assert ur.splitlines()[1] == "دوا ۱ (نام پڑھا نہیں جا سکا): رات ایک"

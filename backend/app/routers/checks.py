@@ -210,10 +210,14 @@ def confirm_prescription(check_id: int, body: PrescriptionPut, db: Session = Dep
     if len(ids) != len(set(ids)) or set(ids) != set(rows):
         raise api_error(422, "validation", "Send every prescription line exactly once, with its id.")
     for edit in body.lines:
+        if not edit.drug_text and rows[edit.id].legibility != "unreadable":
+            raise api_error(422, "validation", f"Line {rows[edit.id].line_no} needs a medicine name.")
+    for edit in body.lines:
         r = rows[edit.id]
         read = r.raw_json or {}
         for field in EDITABLE:
             setattr(r, field, getattr(edit, field))
+        r.drug_text = r.drug_text or ""  # an unreadable name stays empty: the user is never pushed to guess
         r.edited = any((getattr(edit, f) or None) != (read.get(f) or None) for f in EDITABLE)  # vs. what Gemini read
         r.confirmed = True
     _clear_compare(check)
@@ -233,7 +237,8 @@ def compare_check(check_id: int, db: Session = Depends(get_db)):
     pack_ins = {p.id: cmp.PackIn(p.id, p.image_index, p.brand_name, p.generic_name, p.strength, p.alert_status,
                                  p.expiry_status) for p in packs.values()}
     result = cmp.compare(
-        [cmp.LineIn(ln.id, ln.line_no, ln.drug_text, ln.strength, ln.legibility, ln.edited) for ln in lines],
+        [cmp.LineIn(ln.id, ln.line_no, ln.drug_text, ln.strength, ln.legibility, ln.edited, ln.confidence)
+         for ln in lines],
         list(pack_ins.values()),
     )
     line_by_id = {ln.id: ln for ln in lines}

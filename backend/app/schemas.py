@@ -121,7 +121,7 @@ class PrescriptionResponse(BaseModel):
 
 class LineEdit(BaseModel):
     id: int
-    drug_text: str = Field(min_length=1)
+    drug_text: str | None = None  # empty is allowed only on a line read as unreadable (checked by the router)
     strength: str | None = None
     frequency_raw: str | None = None
     duration_raw: str | None = None

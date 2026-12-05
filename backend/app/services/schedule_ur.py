@@ -146,6 +146,9 @@ def summaries(overall: str, lines: list[tuple[str, str, str]]) -> tuple[str, str
     """(urdu_summary, english_summary): the overall sentence, then "{drug_text}: {schedule}" per line.
     lines: (drug_text, schedule_ur, schedule_en) in line order."""
     head_ur, head_en = OVERALL[overall]
-    ur = [head_ur] + [f"{drug}: {s_ur}" for drug, s_ur, _ in lines]
-    en = [head_en] + [f"{drug}: {s_en}" for drug, _, s_en in lines]
+    # A name that could not be read stays empty in the data; here it is labelled, never filled in.
+    ur_name = [d or f"دوا {str(n).translate(_URDU_DIGITS)} (نام پڑھا نہیں جا سکا)" for n, (d, _, _) in enumerate(lines, 1)]
+    en_name = [d or f"Medicine {n} (name not readable)" for n, (d, _, _) in enumerate(lines, 1)]
+    ur = [head_ur] + [f"{name}: {s_ur}" for name, (_, s_ur, _) in zip(ur_name, lines)]
+    en = [head_en] + [f"{name}: {s_en}" for name, (_, _, s_en) in zip(en_name, lines)]
     return "\n".join(ur), "\n".join(en)

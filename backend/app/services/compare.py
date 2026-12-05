@@ -5,6 +5,7 @@ from difflib import SequenceMatcher
 
 PAIR_MIN = 0.6     # below this a line is never paired
 PAIR_SURE = 0.8    # at or above this the pairing is trusted
+CLEAR_MIN_CONFIDENCE = 0.9  # a line Gemini calls "clear" but is less sure of than this is treated as partial
 
 _UNIT_TO_MG = {"mg": 1.0, "g": 1000.0, "mcg": 0.001}
 _SINGLE = re.compile(r"(\d+(?:\.\d+)?)(mg|g|mcg)")
@@ -65,10 +66,36 @@ def name_norm(s: str | None) -> str:
     return " ".join(k for k in kept if k)
 
 
+# Prefixes that turn one medicine into a different one (an enantiomer or metabolite), e.g. esomeprazole vs
+# omeprazole, levocetirizine vs cetirizine, desloratadine vs loratadine. Spelled alike, never the same medicine.
+_CHIRAL_PREFIXES = ("es", "levo", "lev", "dex", "des", "ar")
+# Words that make a different product out of the same name ("Panadol" vs "Panadol Extra"): a name that only
+# gains one of these is not a whole-word match.
+_VARIANT_WORDS = {"extra", "plus", "duo", "co", "compound", "forte", "max", "ds", "sr", "xr", "cr", "er", "xl", "la",
+                  "mr", "od", "mups"}
+_MIN_WORD = 4  # the shorter name needs a real word (4+ letters) to count as a whole-word match
+
+
+def _prefix_variant(wa: str, wb: str) -> bool:
+    """True when one word is the other with a chiral/metabolite prefix (omeprazole / esomeprazole)."""
+    short, long_ = sorted((wa, wb), key=len)
+    return len(short) >= 5 and any(long_ == p + short for p in _CHIRAL_PREFIXES)
+
+
 def _ratio(a: str, b: str) -> float:
     if not a or not b:
         return 0.0
-    return SequenceMatcher(None, a, b).ratio()
+    wa, wb = a.split(), b.split()
+    if any(_prefix_variant(x, y) for x in wa for y in wb):
+        return 0.0  # a different medicine that only looks alike: never paired
+    ratio = SequenceMatcher(None, a, b).ratio()
+    short, long_ = (wa, wb) if len(wa) <= len(wb) else (wb, wa)
+    if (any(len(w) >= _MIN_WORD for w in short) and set(short) <= set(long_)
+            and not (set(long_) - set(short)) & _VARIANT_WORDS):
+        # Every word of the shorter name is a whole word of the longer one ("omeprazole" in "omeprazole enteric
+        # coated pellets eq to omeprazole"): a strong match. Never for part of a word or a look-alike spelling.
+        return max(ratio, PAIR_SURE)
+    return ratio
 
 
 def name_scores(drug_text: str | None, brand: str | None, generic: str | None) -> tuple[float, float]:
@@ -87,6 +114,12 @@ class LineIn:
     strength: str | None
     legibility: str
     edited: bool
+    confidence: float = 1.0  # Gemini's confidence in the drug name on this line
+
+
+def effective_legibility(legibility: str, confidence: float) -> str:
+    """Gemini's own label, except that "clear" below CLEAR_MIN_CONFIDENCE counts as "partial"."""
+    return "partial" if legibility == "clear" and confidence < CLEAR_MIN_CONFIDENCE else legibility
 
 
 @dataclass(frozen=True)
@@ -182,9 +215,16 @@ def compare(lines: list[LineIn], packs: list[PackIn]) -> CompareResult:
         else:
             b, g, score = scores[(ln.id, pack_id)]
             status, reason = _line_status(ln, pack_by_id[pack_id], b, g, score)
-        if not ln.edited and ln.legibility == "unreadable":
-            status = "CHECK_WITH_PHARMACIST"  # override (8.7): an unread line is never trusted
-            reason = ("This prescription line was unreadable and you did not correct it, so we cannot trust "
+        if not (ln.drug_text or "").strip():
+            status = "CHECK_WITH_PHARMACIST"  # no name at all: nothing to compare, never guessed
+            reason = ("The medicine name on this prescription line could not be read, so it was not compared "
+                      "with any pack. Ask a pharmacist to read the prescription.")
+        elif not ln.edited and (legibility := effective_legibility(ln.legibility, ln.confidence)) != "clear":
+            # override (8.7): a line that was not read clearly, and that the user did not correct, is never
+            # trusted; a "partial" reading is only the model's best guess at the handwriting.
+            status = "CHECK_WITH_PHARMACIST"
+            word = "unreadable" if legibility == "unreadable" else "only partly readable"
+            reason = (f"This prescription line was {word} and you did not correct it, so we cannot trust "
                       "the comparison. Ask a pharmacist to read the prescription.")
         results.append(LineResult(ln.id, pack_id, status, round(score, 2), reason))
 
