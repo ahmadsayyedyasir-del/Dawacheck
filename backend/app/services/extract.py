@@ -86,7 +86,7 @@ def _cached_packs(images: list[tuple[bytes, str]]) -> PackExtraction | None:
     return PackExtraction(PackScan(items=items, image_issue=issue, retake_advice=advice), True, model, None)
 
 
-def extract_packs(images: list[tuple[bytes, str]]) -> PackExtraction:
+def extract_packs(images: list[tuple[bytes, str]], budget=None) -> PackExtraction:
     """images: (bytes, mime) in upload order. Raises GeminiError on failure.
     DEMO_CACHE=1: a saved answer is used before calling Gemini. Either way, if Gemini fails (quota, busy,
     timeout, no internet) and a saved answer exists, it is returned with cached=True instead of the error."""
@@ -102,7 +102,9 @@ def extract_packs(images: list[tuple[bytes, str]]) -> PackExtraction:
 
     parts = [types.Part.from_bytes(data=d, mime_type=m) for d, m in (shrink_image(b, mime) for b, mime in images)]
     try:
-        result = generate_json(parts, _read_prompt("packs.txt"), PackScan, check, system=_read_prompt("system.txt"))
+        shared = {"budget": budget} if budget is not None else {}  # the chat shares one request budget
+        result = generate_json(parts, _read_prompt("packs.txt"), PackScan, check, system=_read_prompt("system.txt"),
+                               **shared)
     except GeminiError as e:
         if hit := _cached_packs(images):
             log.warning("gemini failed (%s); serving saved demo answer", e.code)

@@ -1,0 +1,27 @@
+DawaCheck Rx (app card)
+
+What it is: a web app used in Pakistan that helps people double-check the medicines they received, before they take them. It reads photos. The app's own code makes every decision; it is not a doctor or a pharmacist.
+
+What it does:
+- Reads a handwritten prescription photo. The user checks and fixes the lines it read, then confirms them.
+- Reads 1 to 4 medicine pack photos: the name, strength, batch number and expiry date printed on the pack.
+- Compares the prescription with the packs: matches, a different strength, a missing medicine, an extra pack.
+- Checks each batch number against a list of DRAP alerts (recalls and warnings from the Drug Regulatory Authority of Pakistan) that a person has verified.
+- Reads the expiry date: expired, expiring within 90 days, OK, or could not be read.
+- Gives one colour: RED (a problem was found), AMBER (something needs checking), GREY (no problem found in what it could read; confirm with a pharmacist). It never says a medicine is fine.
+- Shows the medicine schedule in Urdu with simple English, and can read it aloud.
+- Has a Demo mode with three sample checks, and a printable slip to show a pharmacist.
+
+What it does not do:
+- It gives no medical advice, no doses, no diagnosis and no information about what a medicine is for.
+- It never says a medicine is good, fine or right for someone. "No alert found" only means the batch is not in its verified list.
+- It does not guess text it cannot read; it says it could not read it.
+- It does not keep patient names.
+
+How to use it:
+1. Open "Check medicines" and add a photo of the prescription (optional) and of each medicine pack (1 to 4 photos, up to 5 MB each).
+2. If there is a prescription, check the lines it read, fix any mistakes, and press "Looks right".
+3. Read the result: the colour, each medicine's card, the DRAP alert (if any), the expiry and the schedule. Show it to a pharmacist.
+In this chat, the user can ask about the result on screen or send one pack photo.
+
+Limits: photos must be clear (no glare or blur). The DRAP list only has alerts a person has verified. Always confirm every medicine with a pharmacist.

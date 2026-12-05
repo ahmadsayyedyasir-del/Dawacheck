@@ -30,7 +30,7 @@ def client(tmp_path, monkeypatch):
 def _mock_extract(monkeypatch, scan: PackScan, cached=False):
     calls = []
 
-    def fake(images):
+    def fake(images, budget=None):
         calls.append(images)
         return PackExtraction(scan, cached, "mock-model", 12)
 

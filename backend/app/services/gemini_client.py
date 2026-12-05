@@ -102,6 +102,11 @@ def _call_once(client: genai.Client, model: str, parts: list, prompt: str, schem
     raise err
 
 
+def new_budget() -> "_Budget":
+    """A budget for one whole request: MAX_CALLS Gemini calls and GEMINI_TOTAL_S seconds."""
+    return _Budget(get_settings().GEMINI_TOTAL_S)
+
+
 class _Budget:
     """Per-request limits: at most MAX_CALLS Gemini calls and GEMINI_TOTAL_S seconds in total."""
     def __init__(self, total_s: float):
@@ -160,16 +165,19 @@ def generate_json(
     schema: type[BaseModel],
     check: Callable[[BaseModel], None] | None = None,
     system: str | None = None,
+    budget: "_Budget | None" = None,
 ) -> GeminiResult:
     """Call Gemini for JSON matching `schema`. `check` raises ValueError for extra rules (e.g. image_index range).
     `system`: the system instruction (prompts/system.txt for extraction): read and extract only, never advise.
     Invalid JSON is retried once with the error appended to the prompt.
-    Everything (retries, backoff, fallback, JSON retry) stays within GEMINI_TOTAL_S seconds."""
+    Everything (retries, backoff, fallback, JSON retry) stays within GEMINI_TOTAL_S seconds.
+    `budget`: share one request's budget across several generate_json calls (the chat assistant: photo reading
+    plus phrasing, still at most MAX_CALLS calls in all). Default: a fresh budget for this call."""
     settings = get_settings()
     if not settings.GEMINI_API_KEY:
         raise GeminiError(502, "gemini_setup", "GEMINI_API_KEY is not set in backend/.env.")
     client = genai.Client(api_key=settings.GEMINI_API_KEY)
-    budget = _Budget(settings.GEMINI_TOTAL_S)
+    budget = budget or _Budget(settings.GEMINI_TOTAL_S)
     kb = round(sum(len(p.inline_data.data) for p in parts if getattr(p, "inline_data", None)) / 1024)
     error = None
     for _ in range(2):
