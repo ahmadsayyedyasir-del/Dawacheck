@@ -38,7 +38,8 @@ PHOTO_FAILED = ("I could not read the photo right now. Try again in a minute, or
 _HEALTH = re.compile("|".join([
     # English
     r"\bhealth(y|ier)?\b", r"\bsafe(ly|ty)?\b", r"\bunsafe\b", r"\bdos(e|es|age|ing)\b",
-    r"\bhow (many|much|often)\b.*\b(take|have|eat|give)\b", r"\b(can|should|may|could) (i|we|he|she|my \w+) (take|have|eat|give|stop|use)\b",
+    r"\bhow (many|much|often)\b.*\b(take|have|eat|give)\b", r"\b(can|should|may|could) (i|we|he|she|my \w+) (take|have|eat|give|stop)\b",
+    r"\b(can|should|may|could) (i|we|he|she|my \w+) use (it|this|these|them|the|my)? ?(medicine|tablets?|pills?|syrup|dawa)",
     r"\b(increase|decrease|double|reduce|skip|stop|halve|change)\b.*\b(dose|tablets?|pills?|medicines?|capsules?)\b",
     r"\bside[- ]?effects?\b", r"\bdiagnos", r"\bdisease\b", r"\billness\b", r"\bsymptoms?\b", r"\bdo i have\b",
     r"\b(treat|treats|treatment|cure|cures)\b", r"\bpregnan", r"\bbreast[- ]?feed", r"\ballerg", r"\balcohol\b",
@@ -110,7 +111,18 @@ _DRUG_INFO = re.compile("|".join([
 _GREETING = re.compile(r"\b(salaam?|assalam|aoa|hello|hi|hey|shukriya|thanks|thank you|khuda hafiz|allah hafiz|bye|"
                        r"good (morning|evening))\b|السلام|سلام|شکریہ|خدا حافظ|اللہ حافظ", re.IGNORECASE)
 _NOT_TYPOS = {"that", "chat", "wheat", "whats", "watch", "match", "patch", "latch", "alter", "alerts", "batches"}
-_VOCAB = ["what", "dawacheck", "expiry", "batch", "prescription", "alert"]
+_VOCAB = ["what", "dawacheck", "expiry", "batch", "prescription", "alert", "help", "limits", "limitations"]
+# Questions about the assistant itself. They go to the app card even with a check open, unless they name
+# something concrete in the check (expiry, batch, alert, DRAP, colour, prescription, "iski", a pack name).
+_SELF_RE = re.compile("|".join([
+    r"\b(what|wat) (can|can'?t|cannot|could|do|don'?t|will|won'?t) (you|u)\b", r"\b(you|u) (can'?t|cannot|can not) do\b",
+    r"\b(your|ur) (limits?|limitations?|job|purpose|features?|abilities)\b", r"\b(limits?|limitations?)\b",
+    r"\b(who|what) are (you|u)\b", r"\bhow (do|can|should) (i|we) use\b", r"\bhow to use\b",
+    r"\bhow does (this|it|dawacheck|the app|this app) work\b", r"^\s*help\b", r"\bhelp me\b", r"\bhelp\s*[?!.]*\s*$",
+    r"\b(aap|ap|tum|tu) (kya|kia) (nahi?n? |nhi |na )?(kar|kr) (sakt|skt)", r"\b(aap|ap|tum) (kaun|kon) (ho|hain|hai)\b",
+    r"\bkaise (use|istemal|istemaal|chala)", r"\bmadad\b",
+    "آپ کیا کر سکت", "آپ کیا نہیں کر سکت", "آپ کون ہیں", "کیسے استعمال", "مدد",
+]), re.IGNORECASE)
 _WHAT_IS = re.compile(r"\b(?:what\s+is|what's|whats|wat\s+is)\s+(.+?)[?.!]*$", re.IGNORECASE)
 _KYA_HAI = re.compile(r"^(.+?)\s+(?:kya|kia)\s+(?:hai|he|h|hain)\b", re.IGNORECASE)
 _KYA_HAI_UR = re.compile(r"^(.+?)\s+کیا\s+(?:ہے|ہیں)")
@@ -151,9 +163,15 @@ def is_drug_info(message: str) -> bool:
     return bool(m and not any(w in m.group(1) for w in _UR_ALLOWED))
 
 
-def route(message: str, has_check: bool) -> str:
-    """emergency | health | drug_info | check | app | smalltalk. Photos are routed by the caller first, but their
-    text still goes through the emergency, health and drug_info rules."""
+def _names_check(text: str, pack_names) -> bool:
+    """A concrete check word, or the name of a pack in the open check."""
+    low = text.lower()
+    return bool(_CHECK_RE.search(text)) or any(n and len(n) >= 3 and n.lower() in low for n in pack_names)
+
+
+def route(message: str, has_check: bool, pack_names=()) -> str:
+    """Order: emergency, health, drug_info, (photo: the caller), app-about-itself, check, smalltalk.
+    pack_names: brand/generic names in the open check, so "what is Panadol's expiry" stays a check question."""
     text = fix_typos(message)
     if _EMERGENCY.search(text):
         return "emergency"
@@ -161,6 +179,8 @@ def route(message: str, has_check: bool) -> str:
         return "health"
     if is_drug_info(text):
         return "drug_info"
+    if _SELF_RE.search(text) and not _names_check(text, pack_names):
+        return "app"
     if _APP_RE.search(text) and not (has_check and _CHECK_RE.search(text)):
         return "app"
     if _CHECK_RE.search(text):
@@ -358,6 +378,14 @@ _MED_INFO = re.compile("|".join([
     r"blood pressure|diabetes|cough|cold|flu)\b", r"\bpainkiller\b", r"\bantibiotic\b", r"\bparacetamol\b",
     "بخار", "درد", "انفیکشن", "بلڈ پریشر", "شوگر",
 ]), re.IGNORECASE)
+# "I can't give doses, a diagnosis or treatment advice": the app describing its limits, allowed in app / smalltalk.
+_NEGATED = re.compile(
+    r"\b(no|not|never|can'?t|cannot|don'?t|doesn'?t|won'?t|nahi|nahin)\b(?:[\s,]+(?:\w+|or|and)){0,6}?[\s,]+"
+    r"(?:dos(?:e|es|age|ing)|diagnos\w*|treatment|side[- ]?effects?|medical advice|health advice)"
+    r"(?:(?:\s*,\s*|\s+(?:or|and)\s+)(?:an?\s+)?(?:dos(?:e|es|age|ing)|diagnos\w*|treatment|side[- ]?effects?))*\b"
+    r"|(?:خوراک|تشخیص|علاج)[^۔]{0,30}نہیں",
+    re.IGNORECASE,
+)
 _ADVICE = re.compile("|".join([
     r"\bdos(e|es|age|ing)\b", r"\b(you|u) (can|should|may|must) (take|use|eat|stop|continue|have|give)\b",
     r"\btake (it|this|them|one|two|\d)\b", r"\b(times|tablets?|pills?) (a|per) day\b", r"\bdiagnos",
@@ -420,9 +448,10 @@ def validate(reply: str, ctx: dict, question: str, extra: str = "", mode: str = 
         return "too long"
     if _SAFE_WORDS.search(text):
         return "says safe"
-    if _ADVICE.search(text):
+    advice_text = _NEGATED.sub(" ", text) if mode != "check" else text  # "I can't give doses" describes a limit
+    if _ADVICE.search(advice_text):
         return "dose or diagnosis advice"
-    if mode != "check" and _MED_INFO.search(text):
+    if mode != "check" and _MED_INFO.search(advice_text):
         return "medicine information"
     plain = text.translate(_URDU_DIGITS)
     digits, tokens, months = _allowed(ctx, question, extra)

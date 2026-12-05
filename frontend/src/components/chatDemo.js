@@ -34,7 +34,17 @@ const DRUG_INFO = new RegExp(
   ].join("|"),
   "i",
 );
-const APP_Q = /dawa ?ch?e?c?k|waht is daw|what can you|how (do i|to) use|kaise use|kya kar sakt|\bhelp\b|madad|ڈوا چیک|دوا چیک|کیا کر سکت|مدد/i;
+const APP_Q = new RegExp(
+  [
+    "dawa ?ch?e?c?k", "waht is daw", "\\b(what|wat|waht) (can|can'?t|cannot|do|don'?t) (you|u)\\b", "\\b(your|ur) limi?ts?",
+    "\\blimitations?\\b", "\\b(who|what) are (you|u)\\b", "how (do|can|should) (i|we) use", "how to use", "\\b(help|hlep)\\b",
+    "\\b(aap|ap|tum) (kya|kia) (nahi?n? |nhi |na )?(kar|kr) (sakt|skt)", "kaise use", "madad",
+    "ڈوا چیک", "دوا چیک", "کیا کر سکت", "کیا نہیں کر سکت", "کیسے استعمال", "مدد",
+  ].join("|"),
+  "i",
+);
+// A concrete check word keeps a question about the check, even if it also asks for help.
+const CHECK_Q = /expir|batch|alert|drap|colou?r|\b(red|amber|gr[ae]y)\b|prescri|result|\biski\b|\biska\b|میعاد|بیچ|الرٹ|نسخ|رنگ/i;
 const GREETING = /\b(salaam?|assalam|aoa|hello|hi|hey|shukriya|thanks|thank you)\b|السلام|سلام|شکریہ/i;
 // "X kya hai?" / "what is X?" about something that is not the app or the check.
 const CHECK_WORDS = /expir|batch|alert|drap|colou?r|red|amber|gr[ae]y|prescri|pack|result|this|it\b|iski|iska|ye\b|yeh|dawa ?check|daw|your|name|naam|haal|میعاد|بیچ|الرٹ|نسخ|رنگ|یہ|اس |ڈوا|آپ/i;
@@ -46,7 +56,7 @@ function asksWhatMedicineIs(text) {
 
 const HEALTH = new RegExp(
   [
-    "\\bhealth", "\\bsafe", "\\bdos(e|es|age|ing)\\b", "\\b(can|should|may) (i|we) (take|have|eat|stop|use)\\b",
+    "\\bhealth", "\\bsafe", "\\bdos(e|es|age|ing)\\b", "\\b(can|should|may) (i|we) (take|have|eat|stop)\\b",
     "\\bhow (many|much|often)\\b", "\\bside[- ]?effects?\\b", "\\bdiagnos", "\\bdisease\\b", "\\bdo i have\\b",
     "\\b(treat|cure)", "\\bpregnan", "\\ballerg",
     "\\b(sehat|sehet|sihat|sehhat)\\b", "\\bkh[ou]+r[ae]+k\\b", "\\bkitni\\b", "\\bkha (sakta|sakti|sakte)\\b",
@@ -64,7 +74,7 @@ export function demoRoute(text) {
   if (EMERGENCY.test(s)) return "emergency";
   if (HEALTH.test(s)) return "health";
   if (DRUG_INFO.test(s) || asksWhatMedicineIs(s.trim())) return "drug_info";
-  if (APP_Q.test(s)) return "app";
+  if (APP_Q.test(s) && !CHECK_Q.test(s)) return "app";
   if (GREETING.test(s)) return "smalltalk";
   return "check";
 }

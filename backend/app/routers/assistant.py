@@ -18,12 +18,13 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field, ValidationError, field_validator
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.datastructures import UploadFile
 
 from app.config import PROMPTS_DIR
 from app.db import get_db
-from app.models import Check
+from app.models import Check, Pack
 from app.routers import checks as checks_router
 from app.services import assistant as rules
 from app.services.gemini_client import GeminiError, generate_json, new_budget
@@ -182,7 +183,9 @@ def _handle(db: Session, body: ChatIn, upload: UploadFile | None) -> ChatOut:
     if not _rate_ok(body.session_id):
         raise checks_router.api_error(429, "too_soon", "Too many messages. Wait a minute and try again.")
     lang = rules.detect_lang(body.message, body.lang)
-    r = rules.route(body.message, has_check=body.check_id is not None)
+    names = [n for row in db.execute(select(Pack.brand_name, Pack.generic_name).where(Pack.check_id == body.check_id))
+             for n in row] if body.check_id is not None else []
+    r = rules.route(body.message, has_check=body.check_id is not None, pack_names=names)
     # Safety routes come first, before any Gemini call or database read, with or without a photo.
     if r == "emergency":
         return ChatOut(reply=rules.emergency_reply(), check_id=body.check_id, source="fixed", route=r)

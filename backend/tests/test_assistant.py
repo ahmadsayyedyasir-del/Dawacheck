@@ -112,6 +112,49 @@ def test_route(message, has_check, expected):
     assert rules.route(message, has_check) == expected
 
 
+SELF_QUESTIONS = [
+    "what can you not do?", "what can you do?", "What are your limits?", "what are your limts?", "who are you?",
+    "How do I use this?", "How can I use this app?", "help", "hlep", "waht cant you do?",
+    "aap kya kar sakte ho?", "aap kya nahi kar sakte?", "ap kya nhi kr skte?", "kaise use karun?",
+    "آپ کیا کر سکتے ہیں؟", "آپ کیا نہیں کر سکتے؟", "یہ ایپ کیسے استعمال کروں؟",
+]
+
+
+@pytest.mark.parametrize("has_check", [True, False])
+@pytest.mark.parametrize("message", SELF_QUESTIONS)
+def test_questions_about_the_assistant_go_to_the_app_route(message, has_check):
+    assert rules.route(message, has_check, ["Panadol"] if has_check else []) == "app"
+
+
+@pytest.mark.parametrize("reply,ok", [
+    ("I can't give doses, a diagnosis or treatment advice. Ask a pharmacist.", True),
+    ("I don't tell you the dose or side effects of any medicine.", True),
+    ("میں خوراک یا تشخیص نہیں بتا سکتا۔", True),
+    ("I can't give a diagnosis, but take 2 tablets a day.", False),
+    ("The usual dose is one tablet.", False),
+    ("Paracetamol is a painkiller used for fever.", False),
+])
+def test_app_mode_allows_stating_limits_but_not_advice(reply, ok):
+    assert (rules.validate(reply, {}, "what can you not do?", rules.app_card(), "app") is None) is ok
+
+
+@pytest.mark.parametrize("message", ["Why this result?", "What is the expiry?", "iski expiry?", "help me with the expiry",
+                                     "what can you tell me about the batch?", "what can you tell me about Panadol?"])
+def test_a_concrete_check_word_or_pack_name_still_goes_to_check(message):
+    assert rules.route(message, True, ["Panadol", "paracetamol"]) == "check"
+
+
+def test_self_question_with_an_open_check_uses_the_app_card(client, monkeypatch):  # noqa: F811
+    check_id = _check_with_packs(client, monkeypatch)
+    calls = _gemini_says(monkeypatch, "I explain your DawaCheck result. I can't give medical advice or doses.")
+    body = _ask(client, check_id, "what can you not do?").json()
+    assert (body["route"], body["source"]) == ("app", "gemini")
+    assert "MODE: app" in calls[0] and "CHECK DATA" not in calls[0]
+    calls = _gemini_says(monkeypatch, "Pack 1 (Panadol) has no alert in our verified list.")
+    assert _ask(client, check_id, "what can you tell me about Panadol?").json()["route"] == "check"
+    assert "MODE: check" in calls[0]
+
+
 @pytest.mark.parametrize("chip", CHIPS)
 def test_quick_reply_chips_are_check_questions(chip):
     assert rules.route(chip, True) == "check"

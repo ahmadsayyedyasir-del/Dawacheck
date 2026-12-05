@@ -218,4 +218,14 @@ describe("ChatAssistant", () => {
     expect(demoRoute("what can you do?")).toBe("app");
     expect(demoRoute("I took too many pills")).toBe("emergency");
   });
+
+  it("Demo mode sends questions about the assistant to the app answer, but check words stay on the check", () => {
+    for (const q of ["what can you not do?", "What are your limits?", "who are you?", "How can I use this app?", "help",
+      "aap kya nahi kar sakte?", "kaise use karun?", "آپ کیا نہیں کر سکتے؟"]) {
+      expect(demoRoute(q)).toBe("app");
+    }
+    for (const q of ["Why this result?", "What is the expiry?", "help me with the expiry", "iski expiry?"]) {
+      expect(demoRoute(q)).toBe("check");
+    }
+  });
 });
