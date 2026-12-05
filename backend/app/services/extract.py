@@ -111,7 +111,11 @@ def extract_packs(images: list[tuple[bytes, str]], budget=None) -> PackExtractio
             return hit
         raise
     key = demo_cache.cache_key("packs", [b for b, _ in images])  # original bytes, so cache hits stay stable
-    demo_cache.write(key, "packs", result.model_id, result.data.model_dump())
+    read = {it.image_index for it in result.data.items}
+    if n > 1 and len(read) < n:  # a photo came back with no pack: never replay that reading from the cache
+        log.warning("pack reading covered photos %s of %d; not saved as a whole", sorted(i + 1 for i in read), n)
+    else:
+        demo_cache.write(key, "packs", result.model_id, result.data.model_dump())
     if n > 1 and result.data.image_issue == "none":  # also save per image, so other combinations replay too
         for i, (b, _) in enumerate(images):
             mine = [it.model_copy(update={"image_index": 0}) for it in result.data.items if it.image_index == i]
