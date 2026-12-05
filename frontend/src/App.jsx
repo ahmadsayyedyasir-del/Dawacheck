@@ -5,6 +5,7 @@ import ConfirmRx from "./pages/ConfirmRx.jsx";
 import Alerts from "./pages/Alerts.jsx";
 import Demo, { DemoRun, SAMPLES } from "./pages/Demo.jsx";
 import Stepper from "./components/Stepper.jsx";
+import ChatAssistant from "./components/ChatAssistant.jsx";
 import { btnSecondary } from "./components/ui.js";
 import { LangProvider, useLang } from "./i18n/lang.jsx";
 
@@ -53,6 +54,10 @@ function Shell() {
   // No stepper in Demo mode: the samples skip the photo and confirm steps.
   const step = inDemo ? null : { new: "photos", confirm: "confirm", results: "result" }[page];
   const nextSample = sample && SAMPLES[(SAMPLES.indexOf(sample) + 1) % SAMPLES.length];
+  // What the chat assistant talks about: the result on screen (Demo mode: the sample, offline).
+  const shown = page === "results" ? result : null;
+  const chatCheckId = shown && !shown.demo ? (shown.mode === "compare" ? shown.check.check_id : shown.checkId ?? null) : null;
+  const chatColour = shown?.mode === "compare" ? shown.check.overall : null;
 
   const navItem = (active, label, onClick) => (
     <button
@@ -137,6 +142,7 @@ function Shell() {
           </main>
         </div>
       </div>
+      <ChatAssistant checkId={chatCheckId} colour={chatColour} demo={inDemo} demoCheck={shown?.demo ? shown.check : null} />
     </div>
   );
 }

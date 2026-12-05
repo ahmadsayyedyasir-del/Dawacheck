@@ -48,7 +48,7 @@ export default function NewCheck({ onResults, onDraft }) {
       return setRetake(res);
     }
     // POST /packs reads the batch and expiry and checks the DRAP alerts in one call (SPEC workflow 02).
-    setScan((s) => ({ ...s, done: ["batch", "drap"], outcome: { mode: "packs", ...res } }));
+    setScan((s) => ({ ...s, done: ["batch", "drap"], outcome: { mode: "packs", checkId: created.check_id, ...res } }));
   }
 
   function fail(res) {

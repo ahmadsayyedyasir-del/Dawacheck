@@ -17,6 +17,8 @@ vi.mock("./api.js", () => {
     getAlerts: fail,
     speakCheck: fail,
     getDiscoveries: fail,
+    chatAsk: fail,
+    chatPhoto: fail,
   };
 });
 

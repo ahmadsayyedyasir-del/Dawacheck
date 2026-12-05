@@ -122,3 +122,20 @@ export async function speakCheck(checkId) {
   if (res.status === 501) return { error: "tts_unavailable", detail: body?.detail, text: body?.text };
   return { error: body?.error || "http_" + res.status, detail: body?.detail || "Something went wrong." };
 }
+
+// ---- Chat assistant (stateless: the browser keeps the history) ----
+// history: the last messages [{ role: "user" | "bot", text }], so follow-up questions keep their meaning.
+export const chatAsk = ({ sessionId, checkId, message, lang, history = [] }) =>
+  request("/assistant/chat", json("POST", { session_id: sessionId, check_id: checkId ?? null, message, lang, history }));
+
+// One message: a pack photo plus optional text. The photo always starts a new pack-only check.
+export function chatPhoto({ sessionId, checkId, file, lang, message = "", history = [] }) {
+  const form = new FormData();
+  form.append("session_id", sessionId);
+  if (checkId != null) form.append("check_id", String(checkId));
+  form.append("lang", lang);
+  if (message) form.append("message", message);
+  if (history.length) form.append("history", JSON.stringify(history));
+  form.append("image", file);
+  return request("/assistant/chat", { method: "POST", body: form });
+}
