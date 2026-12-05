@@ -114,3 +114,56 @@ def test_system_prompt_reaches_the_gemini_config(monkeypatch):
     monkeypatch.setattr(gemini_client.get_settings(), "GEMINI_API_KEY", "test-key")
     gemini_client.generate_json([], "read the pack", PackScan, system="only read and extract")
     assert seen["system"] == "only read and extract"
+
+
+# ---- regression: one cut-off photo must not stop the DRAP check of the other packs ----
+
+PNG_A = PNG + b"A"
+PNG_B = PNG + b"B"
+
+
+def _post(client, *images):
+    check_id = client.post("/api/checks").json()["check_id"]
+    files = [("images", (f"{i}.png", b, "image/png")) for i, b in enumerate(images)]
+    r = client.post(f"/api/checks/{check_id}/packs", files=files)
+    assert r.status_code == 200
+    return r.json()
+
+
+def _assert_checked_and_blank(body):
+    read, blank = sorted(body["packs"], key=lambda p: p["image_index"])
+    # batch and expiry were read: the DRAP check ran (380531 is in a seeded alert), no "cut off" message
+    assert read["batch_no"] == "380531" and read["exp_date"] == "2027-06-30"
+    assert read["alert_status"] == "ALERT_MATCH" and "cut off" not in (read["alert_note"] or "")
+    # no batch read: "batch not readable", with the photo problem as the reason
+    assert blank["batch_no"] is None and blank["alert_status"] == "UNREADABLE"
+    assert "No batch number could be read" in blank["alert_note"] and "cut off" in blank["alert_note"]
+
+
+def test_cut_off_photo_does_not_block_a_read_batch(client, gemini):
+    gemini(PackScan(items=[item(brand_name="Panadol", batch_no="380531", exp_raw="06/27", image_index=0),
+                           item(batch_no=None, exp_raw="01-2029", legibility="partial", image_index=1)],
+                    image_issue="cropped", retake_advice="Show the whole pack."))
+    body = _post(client, PNG_A, PNG_B)
+    _assert_checked_and_blank(body)
+    assert body["image_issue"] == "cropped" and body["cached"] is False
+
+
+def test_replayed_readings_do_not_spread_one_photos_issue(client, gemini, monkeypatch):
+    # the bug as seen: saved one-photo readings, one of them "cropped", replayed for a two-photo upload
+    from app.services import demo_cache
+    ok = PackScan(items=[item(brand_name="Panadol", batch_no="380531", exp_raw="06/27")], image_issue="none")
+    cut = PackScan(items=[item(batch_no=None, exp_raw="01-2029", legibility="partial")], image_issue="cropped")
+    demo_cache.write(demo_cache.cache_key("packs", [PNG_A]), "packs", "saved", ok.model_dump())
+    demo_cache.write(demo_cache.cache_key("packs", [PNG_B]), "packs", "saved", cut.model_dump())
+    monkeypatch.setattr(extract.get_settings(), "DEMO_CACHE", True)
+    gemini(PackScan(items=[], image_issue="none"))  # never reached: the saved readings are used
+    body = _post(client, PNG_A, PNG_B)
+    assert body["cached"] is True
+    _assert_checked_and_blank(body)
+
+
+def test_pack_flagged_unreadable_is_not_checked(client, gemini):
+    gemini(PackScan(items=[item(batch_no="380531", legibility="unreadable", confidence=0.95)], image_issue="none"))
+    [p] = _post(client, PNG_A)["packs"]
+    assert p["alert_status"] == "UNREADABLE" and "marked this pack as unreadable" in p["alert_note"]

@@ -1,4 +1,5 @@
 """Checks: create, packs, get (P2); prescription, confirm, compare (P4); speak (P5)."""
+import logging
 from datetime import date, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
@@ -8,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Alert, AlertBatch, Check, Pack, RxLineRow
-from app.schemas import (AlertRef, CheckCreated, CheckOut, CompareLineOut, CompareOut, ExtraPackOut, LineOut,
+from app.schemas import (AlertRef, PackItem, PackScan, CheckCreated, CheckOut, CompareLineOut, CompareOut, ExtraPackOut, LineOut,
                          LinesResponse, PackOut, PacksResponse, PrescriptionPut, PrescriptionResponse)
 from app.services import compare as cmp
 from app.services import schedule_ur, tts
@@ -17,6 +18,7 @@ from app.services.extract import extract_packs, extract_prescription
 from app.services.matcher import AlertBatchRef, batch_norm, check_batch
 
 router = APIRouter()
+log = logging.getLogger("dawacheck.checks")
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_PACK_FILES = 4
@@ -109,13 +111,26 @@ def upload_packs(check_id: int, images: list[UploadFile] | None = File(None), db
     check = get_check(db, check_id)
     imgs = read_images(images, 1, MAX_PACK_FILES)
     result = extract_packs(imgs)  # GeminiError is turned into 502/504 by main.py
-    return save_pack_scan(db, check, result)
+    return save_pack_scan(db, check, result, len(imgs))
 
 
-def save_pack_scan(db: Session, check: Check, result) -> PacksResponse:
-    """Python decides each pack's alert and expiry status from what Gemini read, and saves the packs.
-    Shared by POST /checks/{id}/packs and the chat assistant's photo upload."""
+def _missing_photo_items(scan: PackScan, n_images: int) -> list[PackItem]:
+    """One "nothing could be read" item for every photo the reading returned no pack for. A pack photo must
+    never disappear silently: it shows as a row with an unreadable name, batch and expiry (decision 8)."""
+    have = {item.image_index for item in scan.items}
+    missing = [i for i in range(n_images) if i not in have]
+    if missing:
+        log.warning("pack reading returned nothing for photo(s) %s of %d: shown as unreadable packs",
+                    [i + 1 for i in missing], n_images)
+    return [PackItem(has_2d_barcode=False, legibility="unreadable", confidence=0.0, image_index=i) for i in missing]
+
+
+def save_pack_scan(db: Session, check: Check, result, n_images: int) -> PacksResponse:
+    """Python decides each pack's alert and expiry status from what Gemini read, and saves the packs: at least
+    one per photo. Shared by POST /checks/{id}/packs and the chat assistant's photo upload."""
     scan = result.scan
+    filler = _missing_photo_items(scan, n_images)
+    unread = {item.image_index for item in filler}
 
     refs = [
         AlertBatchRef(alert_id=b.alert_id, batch_norm=b.batch_norm, product_name=name, batch_no=b.batch_no,
@@ -128,12 +143,25 @@ def save_pack_scan(db: Session, check: Check, result) -> PacksResponse:
     db.execute(delete(Pack).where(Pack.check_id == check.id))  # each upload replaces the packs
     db.expire(check, ["packs"])
     rows = []
-    for item in scan.items:
-        if scan.image_issue != "none":  # decision 8: bad photo, no verdict
+    for item in [*scan.items, *filler]:
+        if item.image_index in unread:
             status, alert_id = "UNREADABLE", None
-            note = (f"The photo looks {_ISSUE_WORDS.get(scan.image_issue, 'unclear')}, so the batch was not "
-                    "checked. Retake the photo.")
-        else:
+            note = (f"Nothing could be read from photo {item.image_index + 1}, so the batch was not checked. "
+                    "Retake the photo.")
+        elif batch_norm(item.batch_no) is None or item.legibility == "unreadable":
+            # Decision 8, per pack: only a pack whose batch is empty, or that the reading itself flagged
+            # unreadable, goes unchecked. image_issue is one flag for the whole upload (often one bad photo
+            # among several), so it never blocks the DRAP check of a pack whose batch was read.
+            status, alert_id = "UNREADABLE", None
+            if scan.image_issue != "none":
+                note = (f"No batch number could be read, and a photo looks "
+                        f"{_ISSUE_WORDS.get(scan.image_issue, 'unclear')}, so the batch was not checked. "
+                        "Retake the photo.")
+            elif batch_norm(item.batch_no) is None:
+                note = "No batch number could be read from the photo, so it was not checked."
+            else:
+                note = "The reading marked this pack as unreadable, so the batch was not checked. Retake the photo."
+        else:  # a batch was read: always checked against the DRAP alerts (check_batch applies its own confidence rule)
             r = check_batch(item.batch_no, item.confidence, item.brand_name, refs, item.generic_name)
             status, alert_id, note = r.status, r.alert_id, r.note
         exp = check_expiry(item.exp_raw, item.mfg_raw, today)

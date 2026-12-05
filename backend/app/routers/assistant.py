@@ -163,13 +163,16 @@ def _answer_photo(db: Session, upload: UploadFile, body: ChatIn, lang: str) -> C
     check = Check(status="new")
     db.add(check)
     db.flush()
-    packs = checks_router.save_pack_scan(db, check, result)
+    packs = checks_router.save_pack_scan(db, check, result, len(imgs))
     db.refresh(check)
     ctx = rules.build_context(check)
     text = rules.python_summary(ctx, lang)
     if packs.image_issue != "none":
-        text = ("تصویر واضح نہیں، اس لیے بیچ چیک نہیں ہوا۔ دوبارہ تصویر لیں۔\n" if lang == "ur"
-                else "The photo is hard to read, so the batch was not checked. Retake the photo.\n") + text
+        # Only packs with no batch read go unchecked (decision 8, per pack); the others are checked below.
+        text = ("ایک تصویر واضح نہیں۔ جس ڈبے کا بیچ نمبر نہیں پڑھا جا سکا وہ چیک نہیں ہوا: اس کی تصویر دوبارہ لیں۔\n"
+                if lang == "ur" else
+                "A photo is hard to read. A pack whose batch could not be read was not checked: retake that photo.\n"
+                ) + text
     source = "python"
     question = body.message.strip()
     if question and ctx["packs"] and packs.image_issue == "none" and budget.calls > 0:

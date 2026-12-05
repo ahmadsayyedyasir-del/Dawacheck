@@ -409,10 +409,10 @@ def test_photo_with_check_id_starts_a_new_check_and_keeps_the_old_one(client, mo
 
 
 def test_photo_retake_is_explained_and_not_checked(client, monkeypatch):  # noqa: F811
-    _mock_extract(monkeypatch, PackScan(items=[_item()], image_issue="blur", retake_advice="Hold still"))
+    _mock_extract(monkeypatch, PackScan(items=[_item(batch_no=None)], image_issue="blur", retake_advice="Hold still"))
     calls = _gemini_says(monkeypatch, "should not be used")
     body = _photo(client, {"message": "What is the expiry?"}).json()
-    assert "Retake the photo" in body["reply"] and "The batch number could not be read." in body["reply"]
+    assert "retake that photo" in body["reply"] and "The batch number could not be read." in body["reply"]
     assert calls == []
 
 

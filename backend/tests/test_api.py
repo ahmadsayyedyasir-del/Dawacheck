@@ -72,13 +72,16 @@ def test_pack_upload_with_mocked_extractor(client, monkeypatch):
     assert len(client.get(f"/api/checks/{check_id}").json()["packs"]) == 2
 
 
-def test_bad_photo_makes_packs_unreadable(client, monkeypatch):
-    _mock_extract(monkeypatch, PackScan(items=[_item(batch_no="380531")], image_issue="glare",
-                                        retake_advice="Tilt the pack."))
+def test_bad_photo_blocks_only_packs_without_a_batch(client, monkeypatch):
+    # decision 8 is per pack: image_issue alone never stops the DRAP check of a batch that was read
+    _mock_extract(monkeypatch, PackScan(items=[_item(batch_no="380531"), _item(batch_no=None, image_index=0)],
+                                        image_issue="glare", retake_advice="Tilt the pack."))
     check_id = client.post("/api/checks").json()["check_id"]
     body = client.post(f"/api/checks/{check_id}/packs", files=[("images", ("a.png", PNG, "image/png"))]).json()
-    assert body["packs"][0]["alert_status"] == "UNREADABLE"
-    assert body["retake_advice"] == "Tilt the pack."
+    read, blank = body["packs"]
+    assert read["alert_status"] == "ALERT_MATCH"  # 380531 is in a seeded DRAP alert: the check ran
+    assert blank["alert_status"] == "UNREADABLE" and "No batch number could be read" in blank["alert_note"]
+    assert body["image_issue"] == "glare" and body["retake_advice"] == "Tilt the pack."
 
 
 def test_upload_errors(client, monkeypatch):
@@ -409,7 +412,8 @@ def test_flow_with_instructions_and_explanations(client, monkeypatch):
 
 
 def test_bad_photo_note(client, monkeypatch):
-    _mock_extract(monkeypatch, PackScan(items=[_item()], image_issue="glare", retake_advice="Tilt the pack."))
+    # no batch read + a photo issue: the note gives the photo problem as the reason
+    _mock_extract(monkeypatch, PackScan(items=[_item(batch_no=None)], image_issue="glare", retake_advice="Tilt the pack."))
     check_id = client.post("/api/checks").json()["check_id"]
     [p] = client.post(f"/api/checks/{check_id}/packs", files=[("images", ("a.png", PNG, "image/png"))]).json()["packs"]
     assert p["alert_status"] == "UNREADABLE" and "glare" in p["alert_note"]
