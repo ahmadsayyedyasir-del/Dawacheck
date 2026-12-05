@@ -155,7 +155,7 @@ export const STRINGS = {
     "packs.found1": "1 pack found. Check the slip against the box in your hand.",
     "packs.found": "{n} packs found. Check each slip against the box in your hand.",
     "packs.none": "No medicine pack was found in the photos. Take a closer photo of the side with the batch and expiry.",
-    "packs.photoHard": "A pack photo was hard to read, so no batch was checked.",
+    "packs.photoHard": "A pack photo was hard to read. A pack whose batch could not be read was not checked: retake that photo.",
     "results.again": "Check other medicines",
 
     // result card
@@ -417,7 +417,7 @@ export const STRINGS = {
     "packs.found1": "ایک ڈبہ ملا۔ پرچی کو اپنے ہاتھ والے ڈبے سے ملائیں۔",
     "packs.found": "{n} ڈبے ملے۔ ہر پرچی کو اپنے ہاتھ والے ڈبے سے ملائیں۔",
     "packs.none": "تصویروں میں کوئی دوا کا ڈبہ نہیں ملا۔ بیچ اور ایکسپائری والی طرف کی قریب سے تصویر لیں۔",
-    "packs.photoHard": "ایک ڈبے کی تصویر پڑھنا مشکل تھا، اس لیے بیچ چیک نہیں ہوا۔",
+    "packs.photoHard": "ایک ڈبے کی تصویر پڑھنا مشکل تھا۔ جس ڈبے کا بیچ نمبر نہیں پڑھا جا سکا وہ چیک نہیں ہوا: اس کی تصویر دوبارہ لیں۔",
     "results.again": "دوسری دوائیں چیک کریں",
 
     "card.photo": "تصویر {n}، {c}% یقین سے پڑھی گئی",

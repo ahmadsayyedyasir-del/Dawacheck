@@ -492,7 +492,7 @@ Example: `"B.No. 380531"` → `"380531"`.
 - **Ties:** when several alerts match, the lowest `alert_id` wins.
 - **Product check on an exact match (section 15):** the status stays `ALERT_MATCH`, but the note says whether the pack's name agrees with the alert product (same brand; same generic but other brand; different medicine; name not readable). Short batches such as `042` can repeat between companies.
 - Only the `alerts` table is matched. Discovered DRAP notices are not, until a person approves them (section 15).
-- **Bad photo (decision 8):** if the upload's `image_issue ≠ "none"`, every pack from that upload is saved as **UNREADABLE**, and the response carries `retake_advice`.
+- **Bad photo (decision 8):** decided per pack. A pack whose batch is empty, or that the reading marked `unreadable`, is saved as **UNREADABLE**; a pack whose batch was read is always checked against the DRAP alerts (low confidence still makes it UNREADABLE in 8.2). `image_issue` is one flag for the whole upload: it only adds the retake banner and `retake_advice`, and never blocks another pack's check.
 
 ### 8.3 Expiry (`expiry.py`)
 
