@@ -40,6 +40,7 @@ The output is result cards plus a medicine schedule in Urdu, with a simple Engli
    GREY text: **"No problems found in what we could read. Confirm with your pharmacist."**
    The one allowed use of the word is the required sentence in rule 2 (decision 5).
 2. **NO_ALERT_FOUND always shows:** "This does not mean the medicine is safe."
+   *Chat exception (5 Dec):* the chat assistant's replies do not repeat this sentence; its header carries the "Not medical advice" note instead. The result cards, the Results page and the printed slip keep this rule unchanged. The chat still never says "safe" (or "محفوظ" / "mehfooz") and always words NO_ALERT_FOUND as "no alert found in our verified list", never as proof of safety.
 3. **Unreadable or low-confidence data is never guessed.** Return UNREADABLE, RETAKE or CHECK_WITH_PHARMACIST.
 4. **The user must confirm or edit the extracted prescription lines before comparison.** Comparing before that returns 422.
 5. **Every result screen shows this disclaimer, in English and Urdu:**
