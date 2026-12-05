@@ -1,6 +1,7 @@
 """extract_packs() (P2) and extract_prescription() (P4). Gemini reads; nothing here decides."""
 import io
 import logging
+import re
 from dataclasses import dataclass
 
 from google.genai import types
@@ -101,7 +102,7 @@ def extract_packs(images: list[tuple[bytes, str]]) -> PackExtraction:
 
     parts = [types.Part.from_bytes(data=d, mime_type=m) for d, m in (shrink_image(b, mime) for b, mime in images)]
     try:
-        result = generate_json(parts, _read_prompt("packs.txt"), PackScan, check)
+        result = generate_json(parts, _read_prompt("packs.txt"), PackScan, check, system=_read_prompt("system.txt"))
     except GeminiError as e:
         if hit := _cached_packs(images):
             log.warning("gemini failed (%s); serving saved demo answer", e.code)
@@ -118,10 +119,33 @@ def extract_packs(images: list[tuple[bytes, str]]) -> PackExtraction:
     return PackExtraction(result.data, False, result.model_id, result.latency_ms)
 
 
+# A vital sign the model returned as if it were a medicine line ("BP 110/70 mmHg", "Pulse 80/min", "Temp 99 F").
+_VITALS = re.compile(r"\b(?:mm\s*hg|bp|b\.p\.?|blood\s+pressure|pulse|bpm|spo2|sp\s*o2|temp|temperature|"
+                     r"resp(?:iratory)?\s+rate|rr|weight|wt|height|ht|bmi)\b|°\s*[cf]\b", re.IGNORECASE)
+_BARE_READING = re.compile(r"\d{2,3}\s*/\s*\d{2,3}")  # "110/70" with nothing else
+_DRUG_UNIT = re.compile(r"\d\s*(?:mg|mcg|ml|g|iu)\b", re.IGNORECASE)
+
+
+def is_vitals_line(drug_text: str | None, strength: str | None) -> bool:
+    """True only for an obvious vital-sign reading with no medicine strength (a safety net behind the prompt)."""
+    text = (drug_text or "").strip()
+    if not text or _DRUG_UNIT.search(f"{text} {strength or ''}"):
+        return False
+    return bool(_VITALS.search(text) or _BARE_READING.fullmatch(text))
+
+
+def drop_vitals(scan: RxScan) -> RxScan:
+    lines = [ln for ln in scan.lines if not is_vitals_line(ln.drug_text, ln.strength)]
+    if len(lines) == len(scan.lines):
+        return scan
+    log.info("dropped %d vital-sign line(s) from the prescription reading", len(scan.lines) - len(lines))
+    return scan.model_copy(update={"lines": [ln.model_copy(update={"line_no": i}) for i, ln in enumerate(lines, 1)]})
+
+
 def _cached_rx(image: bytes) -> RxExtraction | None:
     hit = demo_cache.read(demo_cache.cache_key("prescription", [image]))
     try:
-        return RxExtraction(RxScan.model_validate(hit["data"]), True, hit.get("model"), None) if hit else None
+        return RxExtraction(drop_vitals(RxScan.model_validate(hit["data"])), True, hit.get("model"), None) if hit else None
     except (ValidationError, KeyError):
         return None  # broken cache file
 
@@ -133,7 +157,7 @@ def extract_prescription(image: bytes, mime: str) -> RxExtraction:
     data, sent_mime = shrink_image(image, mime)
     try:
         result = generate_json([types.Part.from_bytes(data=data, mime_type=sent_mime)],
-                               _read_prompt("prescription.txt"), RxScan)
+                               _read_prompt("prescription.txt"), RxScan, system=_read_prompt("system.txt"))
     except GeminiError as e:
         if hit := _cached_rx(image):
             log.warning("gemini failed (%s); serving saved demo answer", e.code)
@@ -141,4 +165,4 @@ def extract_prescription(image: bytes, mime: str) -> RxExtraction:
         raise
     demo_cache.write(demo_cache.cache_key("prescription", [image]), "prescription", result.model_id,
                      result.data.model_dump())
-    return RxExtraction(result.data, False, result.model_id, result.latency_ms)
+    return RxExtraction(drop_vitals(result.data), False, result.model_id, result.latency_ms)
